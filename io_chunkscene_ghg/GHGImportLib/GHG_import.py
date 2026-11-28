@@ -694,9 +694,12 @@ def GHG_mesh(f, filepath):
                 f.seek(0)
     elif TextureCount != 0:
         if TextureEntrySize1 == 144 or TextureEntrySize1 == 148 or TextureEntrySize1 == 152:
-            TextureEntrySizeList1 = unpack("<I", f.read(4))[0]
-            f.seek(TextureEntrySizeList1,0)
+            f.seek(TextureEntrySize1,0)
             for i in range(TextureCount):
+                TextureEntrySizeList1 = unpack("<I", f.read(4))[0]
+                imgsizelists.append([TextureEntrySizeList1])
+            for i, imga in enumerate(imgsizelists):
+                f.seek(imga[0],0)
                 width = unpack("<H", f.read(2))[0]
                 type1 = unpack("<H", f.read(2))[0]
                 height = unpack("<H", f.read(2))[0]
@@ -710,7 +713,150 @@ def GHG_mesh(f, filepath):
                 imgSize2 = unpack("<I", f.read(4))[0]
                 type3 = unpack("<I", f.read(4))[0]
                 type4 = unpack("<I", f.read(4))[0]
-                if type4 != 0:
+                if type4 == 0:
+                    textureRumble1 = unpack("B", f.read(1))[0]
+                    bitmaskFlag1 = unpack("B", f.read(1))[0]
+                    zero1 = unpack("B", f.read(1))[0]
+                    flags1a = unpack("B", f.read(1))[0]
+                    zero2 = unpack("<I", f.read(4))[0]
+                    zero3 = unpack("<I", f.read(4))[0]
+                    textureRumble2 = unpack("B", f.read(1))[0]
+                    bitmaskFlag2 = unpack("B", f.read(1))[0]
+                    zero2 = unpack("B", f.read(1))[0]
+                    flags2a = unpack("B", f.read(1))[0]
+                    type5 = unpack("B", f.read(1))[0]
+                    value1 = unpack("B", f.read(1))[0]
+                    zero3 = unpack("<H", f.read(2))[0]
+                    depth = unpack(">I", f.read(4))[0]
+                    size_1aa = unpack("<I", f.read(4))[0]
+                    zero4 = unpack("<I", f.read(4))[0]
+                    zero5 = unpack("<I", f.read(4))[0]
+                    zero6 = unpack("<I", f.read(4))[0]
+                    flags1 = unpack("<I", f.read(4))[0]
+                    zero7 = unpack("<I", f.read(4))[0]
+                    comprWidth = unpack("<I", f.read(4))[0]
+                    comprHeight = unpack("<I", f.read(4))[0]
+                    flags2 = unpack("<I", f.read(4))[0]
+                    zero8 = unpack("<I", f.read(4))[0]
+                    zero9 = unpack("<I", f.read(4))[0]
+                    zero10 = unpack("<I", f.read(4))[0]
+                    flags3 = unpack("<I", f.read(4))[0]
+                    zero11 = unpack("<I", f.read(4))[0]
+                    palleteOffset = unpack("<H", f.read(2))[0]
+                    f.seek(size_1aa,1)
+                    if blender_image:
+                        if type5 == 3:
+                            if palleteOffset == 0x8080:
+                                numColors = 256
+
+                                parts = numColors // 32
+                                stripes = 2
+                                colors = 8
+                                blocks_ = 2
+
+                                raw_pallete = [
+                                    unpack("4B", f.read(4))
+                                    for _ in range(numColors)
+                                ]
+                                pallete = []
+
+                                for part in range(parts):
+                                    for block in range(blocks_):
+                                        for stripe in range(stripes):
+                                            for color in range(colors):
+                                                idx = (
+                                                    part * colors * stripes * blocks_
+                                                    + block * colors
+                                                    + stripe * stripes * colors
+                                                    + color
+                                                )
+
+                                                r,g,b,a = raw_pallete[idx]
+                                                pallete.append((r/255,g/255,b/255,a/127))
+
+                                indexed_data = f.read(width*height)
+                                shift = width // 4
+                                new_data = bytearray()
+                                
+                                for y in range(height):
+                                    row = indexed_data[y*width:(y+1) * width]
+                                    
+                                    row = row[-shift:] + row[:-shift]
+                                    new_data.extend(row)
+                                    
+                                indexed_data = new_data
+                                pixels=[]
+                                for idx in indexed_data:
+                                    r,g,b,a = pallete[idx]
+                                    pixels.extend((r,g,b,a))
+                                    
+                                if len(pixels) == width*height*4:
+                                    
+
+                                    texture = bpy.data.images.new(name="GHG_0x8080",width=height,height=width,alpha=True)
+                                    texture.pixels.foreach_set(pixels)
+                                    texture.update()
+                                    texture.pack()
+                                    f.seek(32,1)
+                                else:
+                                    print(len(pixels))
+                    else:
+                        if type5 == 3:
+                            if palleteOffset == 0x8080:
+                                numColors = 256
+
+                                parts = numColors // 32
+                                stripes = 2
+                                colors = 8
+                                blocks_ = 2
+
+                                raw_pallete = [
+                                    unpack("4B", f.read(4))
+                                    for _ in range(numColors)
+                                ]
+                                pallete = []
+
+                                for part in range(parts):
+                                    for block in range(blocks_):
+                                        for stripe in range(stripes):
+                                            for color in range(colors):
+                                                idx = (
+                                                    part * colors * stripes * blocks_
+                                                    + block * colors
+                                                    + stripe * stripes * colors
+                                                    + color
+                                                )
+
+                                                r,g,b,a = raw_pallete[idx]
+                                                pallete.append((r/255,g/255,b/255,a/127))
+
+                                indexed_data = f.read(width*height)
+                                shift = width // 4
+                                new_data = bytearray()
+                                
+                                for y in range(height):
+                                    row = indexed_data[y*width:(y+1) * width]
+                                    
+                                    row = row[-shift:] + row[:-shift]
+                                    new_data.extend(row)
+                                    
+                                indexed_data = new_data
+                                pixels=[]
+                                for idx in indexed_data:
+                                    r,g,b,a = pallete[idx]
+                                    pixels.extend((r,g,b,a))
+                                    
+                                if len(pixels) == width*height*4:
+                                    
+
+                                    texture = bpy.data.images.new(name="GHG_0x8080",width=height,height=width,alpha=True)
+                                    texture.pixels.foreach_set(pixels)
+                                    texture.update()
+                                    texture.pack()
+                                    f.seek(32,1)
+                                else:
+                                    print(len(pixels))
+                elif type4 != 0:
                     padsize1 = unpack("<I", f.read(4))[0]
                     f.seek(padsize1,1)
                     textureRumble1 = unpack("B", f.read(1))[0]
@@ -1296,68 +1442,643 @@ def GHG_mesh(f, filepath):
                                     f.seek(80,1)
                     else:
                         if type5 == 2:
-                            pass
-                        elif type5 == 3:
-                            if palleteOffset == 0x8100:
-                                image_test = bpy.data.images.new(name="GHG Image 0x8100", width=32, height=32, alpha=True)
-                                num_Pixels = len(image_test.pixels)
-                                def grid(x,y):
-                                    return x + 32*y
-                                def drawPixel(x,y, R,G,B,A):
-                                    pixelNumber = grid(x,y) * 4
+                            if palleteOffset == 0x8600:
+                                if comprWidth == 64 and comprHeight == 128:
+                                    image_test = bpy.data.images.new(name="GHG Image 0x8600", width=64, height=128, alpha=True)
+                                    num_Pixels = len(image_test.pixels)
+                                    def grid(x,y):
+                                        return x + 64*y
+                                    def drawPixel(x,y, R,G,B):
+                                        pixelNumber = grid(x,y) * 4
 
-                                    image_test.pixels[pixelNumber] = R
-                                    image_test.pixels[pixelNumber+1] = G
-                                    image_test.pixels[pixelNumber+2] = B
-                                    image_test.pixels[pixelNumber+3] = A
-                                for x in range(32):
-                                    for y in range(32):
-                                        r = unpack("B", f.read(1))[0]/255
-                                        g = unpack("B", f.read(1))[0]/255
-                                        b = unpack("B", f.read(1))[0]/255
-                                        a = unpack("B", f.read(1))[0]/127
-                                        drawPixel(y,x,r,g,b,a)
-                                f.seek(80,1)
+                                        image_test.pixels[pixelNumber] = R
+                                        image_test.pixels[pixelNumber+1] = G
+                                        image_test.pixels[pixelNumber+2] = B
+                                    for x in range(128):
+                                        for y in range(64):
+                                            r = unpack("B", f.read(1))[0]/255
+                                            g = unpack("B", f.read(1))[0]/255
+                                            b = unpack("B", f.read(1))[0]/255
+                                            drawPixel(y,x,r*0,g*0,b*0)
+                                    f.seek(80,1)
+                                elif comprWidth == 128 and comprHeight == 64:
+                                    image_test = bpy.data.images.new(name="GHG Image 0x8600", width=128, height=64, alpha=True)
+                                    num_Pixels = len(image_test.pixels)
+                                    def grid(x,y):
+                                        return x + 128*y
+                                    def drawPixel(x,y, R,G,B):
+                                        pixelNumber = grid(x,y) * 4
+
+                                        image_test.pixels[pixelNumber] = R
+                                        image_test.pixels[pixelNumber+1] = G
+                                        image_test.pixels[pixelNumber+2] = B
+                                    for x in range(64):
+                                        for y in range(128):
+                                            r = unpack("B", f.read(1))[0]/255
+                                            g = unpack("B", f.read(1))[0]/255
+                                            b = unpack("B", f.read(1))[0]/255
+                                            drawPixel(y,x,r*0,g*0,b*0)
+                                    f.seek(80,1)
+                            elif palleteOffset == 0x8800:
+                                if comprWidth == 128 and comprHeight == 64:
+                                    image_test = bpy.data.images.new(name="GHG Image 0x8800", width=128, height=64, alpha=True)
+                                    num_Pixels = len(image_test.pixels)
+                                    def grid(x,y):
+                                        return x + 128*y
+                                    def drawPixel(x,y, R,G,B,A):
+                                        pixelNumber = grid(x,y) * 4
+
+                                        image_test.pixels[pixelNumber] = R
+                                        image_test.pixels[pixelNumber+1] = G
+                                        image_test.pixels[pixelNumber+2] = B
+                                        image_test.pixels[pixelNumber+3] = A
+                                    for x in range(64):
+                                        for y in range(128):
+                                            r = unpack("B", f.read(1))[0]/255
+                                            g = unpack("B", f.read(1))[0]/255
+                                            b = unpack("B", f.read(1))[0]/255
+                                            a = unpack("B", f.read(1))[0]/127
+                                            drawPixel(y,x,r*0,g*0,b*0,1)
+                                    f.seek(80,1)
+                                elif comprWidth == 64 and comprHeight == 128:
+                                    image_test = bpy.data.images.new(name="GHG Image 0x8800", width=64, height=128, alpha=True)
+                                    num_Pixels = len(image_test.pixels)
+                                    def grid(x,y):
+                                        return x + 64*y
+                                    def drawPixel(x,y, R,G,B,A):
+                                        pixelNumber = grid(x,y) * 4
+
+                                        image_test.pixels[pixelNumber] = R
+                                        image_test.pixels[pixelNumber+1] = G
+                                        image_test.pixels[pixelNumber+2] = B
+                                        image_test.pixels[pixelNumber+3] = A
+                                    for x in range(128):
+                                        for y in range(64):
+                                            r = unpack("B", f.read(1))[0]/255
+                                            g = unpack("B", f.read(1))[0]/255
+                                            b = unpack("B", f.read(1))[0]/255
+                                            a = unpack("B", f.read(1))[0]/127
+                                            drawPixel(y,x,r*0,g*0,b*0,1)
+                                    f.seek(80,1)
+                            elif palleteOffset == 0x9000:
+                                if comprWidth == 128 and comprHeight == 128:
+                                    image_test = bpy.data.images.new(name="GHG Image 0x9000", width=128, height=128, alpha=True)
+                                    num_Pixels = len(image_test.pixels)
+                                    def grid(x,y):
+                                        return x + 128*y
+                                    def drawPixel(x,y, R,G,B,A):
+                                        pixelNumber = grid(x,y) * 4
+
+                                        image_test.pixels[pixelNumber] = R
+                                        image_test.pixels[pixelNumber+1] = G
+                                        image_test.pixels[pixelNumber+2] = B
+                                        image_test.pixels[pixelNumber+3] = A
+                                    for x in range(128):
+                                        for y in range(128):
+                                            r = unpack("B", f.read(1))[0]/255
+                                            g = unpack("B", f.read(1))[0]/255
+                                            b = unpack("B", f.read(1))[0]/255
+                                            a = unpack("B", f.read(1))[0]/127
+                                            drawPixel(y,x,r*0,g*0,b*0,1)
+                                    f.seek(80,1)
+                                elif comprWidth == 256 and comprHeight == 64:
+                                    image_test = bpy.data.images.new(name="GHG Image 0x9000", width=256, height=64, alpha=True)
+                                    num_Pixels = len(image_test.pixels)
+                                    def grid(x,y):
+                                        return x + 256*y
+                                    def drawPixel(x,y, R,G,B,A):
+                                        pixelNumber = grid(x,y) * 4
+
+                                        image_test.pixels[pixelNumber] = R
+                                        image_test.pixels[pixelNumber+1] = G
+                                        image_test.pixels[pixelNumber+2] = B
+                                        image_test.pixels[pixelNumber+3] = A
+                                    for x in range(64):
+                                        for y in range(256):
+                                            r = unpack("B", f.read(1))[0]/255
+                                            g = unpack("B", f.read(1))[0]/255
+                                            b = unpack("B", f.read(1))[0]/255
+                                            a = unpack("B", f.read(1))[0]/127
+                                            drawPixel(y,x,r*0,g*0,b*0,1)
+                                    f.seek(80,1)
+                                elif comprWidth == 64 and comprHeight == 256:
+                                    image_test = bpy.data.images.new(name="GHG Image 0x9000", width=64, height=256, alpha=True)
+                                    num_Pixels = len(image_test.pixels)
+                                    def grid(x,y):
+                                        return x + 64*y
+                                    def drawPixel(x,y, R,G,B,A):
+                                        pixelNumber = grid(x,y) * 4
+
+                                        image_test.pixels[pixelNumber] = R
+                                        image_test.pixels[pixelNumber+1] = G
+                                        image_test.pixels[pixelNumber+2] = B
+                                        image_test.pixels[pixelNumber+3] = A
+                                    for x in range(256):
+                                        for y in range(64):
+                                            r = unpack("B", f.read(1))[0]/255
+                                            g = unpack("B", f.read(1))[0]/255
+                                            b = unpack("B", f.read(1))[0]/255
+                                            a = unpack("B", f.read(1))[0]/127
+                                            drawPixel(y,x,r*0,g*0,b*0,1)
+                                    f.seek(80,1)
+                            elif palleteOffset == 0x9800:
+                                if comprWidth == 256 and comprHeight == 128:
+                                    image_test = bpy.data.images.new(name="GHG Image 0x9800", width=256, height=128, alpha=True)
+                                    num_Pixels = len(image_test.pixels)
+                                    def grid(x,y):
+                                        return x + 256*y
+                                    def drawPixel(x,y, R,G,B):
+                                        pixelNumber = grid(x,y) * 4
+
+                                        image_test.pixels[pixelNumber] = R
+                                        image_test.pixels[pixelNumber+1] = G
+                                        image_test.pixels[pixelNumber+2] = B
+                                    for x in range(128):
+                                        for y in range(256):
+                                            r = unpack("B", f.read(1))[0]/255
+                                            g = unpack("B", f.read(1))[0]/255
+                                            b = unpack("B", f.read(1))[0]/255
+                                            drawPixel(y,x,r*0,g*0,b*0)
+                                    f.seek(80,1)
+                                elif comprWidth == 128 and comprHeight == 256:
+                                    image_test = bpy.data.images.new(name="GHG Image 0x9800", width=128, height=256, alpha=True)
+                                    num_Pixels = len(image_test.pixels)
+                                    def grid(x,y):
+                                        return x + 128*y
+                                    def drawPixel(x,y, R,G,B):
+                                        pixelNumber = grid(x,y) * 4
+
+                                        image_test.pixels[pixelNumber] = R
+                                        image_test.pixels[pixelNumber+1] = G
+                                        image_test.pixels[pixelNumber+2] = B
+                                    for x in range(256):
+                                        for y in range(128):
+                                            r = unpack("B", f.read(1))[0]/255
+                                            g = unpack("B", f.read(1))[0]/255
+                                            b = unpack("B", f.read(1))[0]/255
+                                            drawPixel(y,xr*0,g*0,b*0)
+                                    f.seek(80,1)
+                            elif palleteOffset == 0xA000:
+                                if comprWidth == 256 and comprHeight == 128:
+                                    image_test = bpy.data.images.new(name="GHG Image 0xA000", width=256, height=128, alpha=True)
+                                    num_Pixels = len(image_test.pixels)
+                                    def grid(x,y):
+                                        return x + 256*y
+                                    def drawPixel(x,y, R,G,B,A):
+                                        pixelNumber = grid(x,y) * 4
+
+                                        image_test.pixels[pixelNumber] = R
+                                        image_test.pixels[pixelNumber+1] = G
+                                        image_test.pixels[pixelNumber+2] = B
+                                        image_test.pixels[pixelNumber+3] = A
+                                    for x in range(128):
+                                        for y in range(256):
+                                            r = unpack("B", f.read(1))[0]/255
+                                            g = unpack("B", f.read(1))[0]/255
+                                            b = unpack("B", f.read(1))[0]/255
+                                            a = unpack("B", f.read(1))[0]/127
+                                            drawPixel(y,x,r*0,g*0,b*0,1)
+                                    f.seek(80,1)
+                                elif comprWidth == 128 and comprHeight == 256:
+                                    image_test = bpy.data.images.new(name="GHG Image 0xA000", width=128, height=256, alpha=True)
+                                    num_Pixels = len(image_test.pixels)
+                                    def grid(x,y):
+                                        return x + 128*y
+                                    def drawPixel(x,y, R,G,B,A):
+                                        pixelNumber = grid(x,y) * 4
+
+                                        image_test.pixels[pixelNumber] = R
+                                        image_test.pixels[pixelNumber+1] = G
+                                        image_test.pixels[pixelNumber+2] = B
+                                        image_test.pixels[pixelNumber+3] = A
+                                    for x in range(256):
+                                        for y in range(128):
+                                            r = unpack("B", f.read(1))[0]/255
+                                            g = unpack("B", f.read(1))[0]/255
+                                            b = unpack("B", f.read(1))[0]/255
+                                            a = unpack("B", f.read(1))[0]/127
+                                            drawPixel(y,x,r*0,g*0,b*0,1)
+                                    f.seek(80,1)
+                            elif palleteOffset == 0x8100:
+                                if comprWidth == 32 and comprHeight == 32:
+                                    image_test = bpy.data.images.new(name="GHG Image 0x8100", width=32, height=32, alpha=True)
+                                    num_Pixels = len(image_test.pixels)
+                                    def grid(x,y):
+                                        return x + 32*y
+                                    def drawPixel(x,y, R,G,B,A):
+                                        pixelNumber = grid(x,y) * 4
+
+                                        image_test.pixels[pixelNumber] = R
+                                        image_test.pixels[pixelNumber+1] = G
+                                        image_test.pixels[pixelNumber+2] = B
+                                        image_test.pixels[pixelNumber+3] = A
+                                    for x in range(32):
+                                        for y in range(32):
+                                            r = unpack("B", f.read(1))[0]/255
+                                            g = unpack("B", f.read(1))[0]/255
+                                            b = unpack("B", f.read(1))[0]/255
+                                            a = unpack("B", f.read(1))[0]/127
+                                            drawPixel(y,x,r*0,g*0,b*0,1)
+                                    f.seek(80,1)
                             elif palleteOffset == 0x8400:
-                                image_test = bpy.data.images.new(name="GHG Image 0x8400", width=64, height=64, alpha=True)
-                                num_Pixels = len(image_test.pixels)
-                                def grid(x,y):
-                                    return x + 64*y
-                                def drawPixel(x,y, R,G,B,A):
-                                    pixelNumber = grid(x,y) * 4
+                                if comprWidth == 64 and comprHeight == 64:
+                                    image_test = bpy.data.images.new(name="GHG Image 0x8400", width=64, height=64, alpha=True)
+                                    num_Pixels = len(image_test.pixels)
+                                    def grid(x,y):
+                                        return x + 64*y
+                                    def drawPixel(x,y, R,G,B,A):
+                                        pixelNumber = grid(x,y) * 4
 
-                                    image_test.pixels[pixelNumber] = R
-                                    image_test.pixels[pixelNumber+1] = G
-                                    image_test.pixels[pixelNumber+2] = B
-                                    image_test.pixels[pixelNumber+3] = A
-                                for x in range(64):
-                                    for y in range(64):
-                                        r = unpack("B", f.read(1))[0]/255
-                                        g = unpack("B", f.read(1))[0]/255
-                                        b = unpack("B", f.read(1))[0]/255
-                                        a = unpack("B", f.read(1))[0]/127
-                                        drawPixel(y,x,r,g,b,a)
-                                f.seek(80,1)
+                                        image_test.pixels[pixelNumber] = R
+                                        image_test.pixels[pixelNumber+1] = G
+                                        image_test.pixels[pixelNumber+2] = B
+                                        image_test.pixels[pixelNumber+3] = A
+                                    for x in range(64):
+                                        for y in range(64):
+                                            r = unpack("B", f.read(1))[0]/255
+                                            g = unpack("B", f.read(1))[0]/255
+                                            b = unpack("B", f.read(1))[0]/255
+                                            a = unpack("B", f.read(1))[0]/127
+                                            drawPixel(y,x,r*0,g*0,b*0,1)
+                                    f.seek(80,1)
                             elif palleteOffset == 0xC000:
-                                image_test = bpy.data.images.new(name="GHG Image 0xC000", width=256, height=256, alpha=True)
-                                num_Pixels = len(image_test.pixels)
-                                def grid(x,y):
-                                    return x + 256*y
-                                def drawPixel(x,y, R,G,B,A):
-                                    pixelNumber = grid(x,y) * 4
+                                if comprWidth == 256 and comprHeight == 256:
+                                    image_test = bpy.data.images.new(name="GHG Image 0xC000", width=256, height=256, alpha=True)
+                                    num_Pixels = len(image_test.pixels)
+                                    def grid(x,y):
+                                        return x + 256*y
+                                    def drawPixel(x,y, R,G,B,A):
+                                        pixelNumber = grid(x,y) * 4
 
-                                    image_test.pixels[pixelNumber] = R
-                                    image_test.pixels[pixelNumber+1] = G
-                                    image_test.pixels[pixelNumber+2] = B
-                                    image_test.pixels[pixelNumber+3] = A
-                                for x in range(256):
-                                    for y in range(256):
-                                        r = unpack("B", f.read(1))[0]/255
-                                        g = unpack("B", f.read(1))[0]/255
-                                        b = unpack("B", f.read(1))[0]/255
-                                        a = unpack("B", f.read(1))[0]/127
-                                        drawPixel(y,x,r,g,b,a)
-                                f.seek(80,1)
+                                        image_test.pixels[pixelNumber] = R
+                                        image_test.pixels[pixelNumber+1] = G
+                                        image_test.pixels[pixelNumber+2] = B
+                                        image_test.pixels[pixelNumber+3] = A
+                                    for x in range(256):
+                                        for y in range(256):
+                                            r = unpack("B", f.read(1))[0]/255
+                                            g = unpack("B", f.read(1))[0]/255
+                                            b = unpack("B", f.read(1))[0]/255
+                                            a = unpack("B", f.read(1))[0]/127
+                                            drawPixel(y,x,r*0,g*0,b*0,1)
+                                    f.seek(80,1)
+                            elif palleteOffset == 0x80C0:
+                                if comprWidth == 32 and comprHeight == 32:
+                                    image_test = bpy.data.images.new(name="GHG Image 0x80C0", width=32, height=32, alpha=True)
+                                    num_Pixels = len(image_test.pixels)
+                                    def grid(x,y):
+                                        return x + 32*y
+                                    def drawPixel(x,y, R,G,B):
+                                        pixelNumber = grid(x,y) * 4
+
+                                        image_test.pixels[pixelNumber] = R
+                                        image_test.pixels[pixelNumber+1] = G
+                                        image_test.pixels[pixelNumber+2] = B
+                                    for x in range(32):
+                                        for y in range(32):
+                                            r = unpack("B", f.read(1))[0]/255
+                                            g = unpack("B", f.read(1))[0]/255
+                                            b = unpack("B", f.read(1))[0]/255
+                                            drawPixel(y,x,r*0,g*0,b*0)
+                                    f.seek(80,1)
+                            elif palleteOffset == 0x8300:
+                                if comprWidth == 64 and comprHeight == 64:
+                                    image_test = bpy.data.images.new(name="GHG Image 0x8300", width=64, height=64, alpha=True)
+                                    num_Pixels = len(image_test.pixels)
+                                    def grid(x,y):
+                                        return x + 64*y
+                                    def drawPixel(x,y, R,G,B):
+                                        pixelNumber = grid(x,y) * 4
+
+                                        image_test.pixels[pixelNumber] = R
+                                        image_test.pixels[pixelNumber+1] = G
+                                        image_test.pixels[pixelNumber+2] = B
+                                    for x in range(64):
+                                        for y in range(64):
+                                            r = unpack("B", f.read(1))[0]/255
+                                            g = unpack("B", f.read(1))[0]/255
+                                            b = unpack("B", f.read(1))[0]/255
+                                            drawPixel(y,x,r*0,g*0,b*0)
+                                    f.seek(80,1)
+                        elif type5 == 3:
+                            if palleteOffset == 0x8600:
+                                if comprWidth == 64 and comprHeight == 128:
+                                    image_test = bpy.data.images.new(name="GHG Image 0x8600", width=64, height=128, alpha=True)
+                                    num_Pixels = len(image_test.pixels)
+                                    def grid(x,y):
+                                        return x + 64*y
+                                    def drawPixel(x,y, R,G,B):
+                                        pixelNumber = grid(x,y) * 4
+
+                                        image_test.pixels[pixelNumber] = R
+                                        image_test.pixels[pixelNumber+1] = G
+                                        image_test.pixels[pixelNumber+2] = B
+                                    for x in range(128):
+                                        for y in range(64):
+                                            r = unpack("B", f.read(1))[0]/255
+                                            g = unpack("B", f.read(1))[0]/255
+                                            b = unpack("B", f.read(1))[0]/255
+                                            drawPixel(y,x,r,g,b)
+                                    f.seek(80,1)
+                                elif comprWidth == 128 and comprHeight == 64:
+                                    image_test = bpy.data.images.new(name="GHG Image 0x8600", width=128, height=64, alpha=True)
+                                    num_Pixels = len(image_test.pixels)
+                                    def grid(x,y):
+                                        return x + 128*y
+                                    def drawPixel(x,y, R,G,B):
+                                        pixelNumber = grid(x,y) * 4
+
+                                        image_test.pixels[pixelNumber] = R
+                                        image_test.pixels[pixelNumber+1] = G
+                                        image_test.pixels[pixelNumber+2] = B
+                                    for x in range(64):
+                                        for y in range(128):
+                                            r = unpack("B", f.read(1))[0]/255
+                                            g = unpack("B", f.read(1))[0]/255
+                                            b = unpack("B", f.read(1))[0]/255
+                                            drawPixel(y,x,r,g,b)
+                                    f.seek(80,1)
+                            elif palleteOffset == 0x8800:
+                                if comprWidth == 128 and comprHeight == 64:
+                                    image_test = bpy.data.images.new(name="GHG Image 0x8800", width=128, height=64, alpha=True)
+                                    num_Pixels = len(image_test.pixels)
+                                    def grid(x,y):
+                                        return x + 128*y
+                                    def drawPixel(x,y, R,G,B,A):
+                                        pixelNumber = grid(x,y) * 4
+
+                                        image_test.pixels[pixelNumber] = R
+                                        image_test.pixels[pixelNumber+1] = G
+                                        image_test.pixels[pixelNumber+2] = B
+                                        image_test.pixels[pixelNumber+3] = A
+                                    for x in range(64):
+                                        for y in range(128):
+                                            r = unpack("B", f.read(1))[0]/255
+                                            g = unpack("B", f.read(1))[0]/255
+                                            b = unpack("B", f.read(1))[0]/255
+                                            a = unpack("B", f.read(1))[0]/127
+                                            drawPixel(y,x,r,g,b,a)
+                                    f.seek(80,1)
+                                elif comprWidth == 64 and comprHeight == 128:
+                                    image_test = bpy.data.images.new(name="GHG Image 0x8800", width=64, height=128, alpha=True)
+                                    num_Pixels = len(image_test.pixels)
+                                    def grid(x,y):
+                                        return x + 64*y
+                                    def drawPixel(x,y, R,G,B,A):
+                                        pixelNumber = grid(x,y) * 4
+
+                                        image_test.pixels[pixelNumber] = R
+                                        image_test.pixels[pixelNumber+1] = G
+                                        image_test.pixels[pixelNumber+2] = B
+                                        image_test.pixels[pixelNumber+3] = A
+                                    for x in range(128):
+                                        for y in range(64):
+                                            r = unpack("B", f.read(1))[0]/255
+                                            g = unpack("B", f.read(1))[0]/255
+                                            b = unpack("B", f.read(1))[0]/255
+                                            a = unpack("B", f.read(1))[0]/127
+                                            drawPixel(y,x,r,g,b,a)
+                                    f.seek(80,1)
+                            elif palleteOffset == 0x9000:
+                                if comprWidth == 128 and comprHeight == 128:
+                                    image_test = bpy.data.images.new(name="GHG Image 0x9000", width=128, height=128, alpha=True)
+                                    num_Pixels = len(image_test.pixels)
+                                    def grid(x,y):
+                                        return x + 128*y
+                                    def drawPixel(x,y, R,G,B,A):
+                                        pixelNumber = grid(x,y) * 4
+
+                                        image_test.pixels[pixelNumber] = R
+                                        image_test.pixels[pixelNumber+1] = G
+                                        image_test.pixels[pixelNumber+2] = B
+                                        image_test.pixels[pixelNumber+3] = A
+                                    for x in range(128):
+                                        for y in range(128):
+                                            r = unpack("B", f.read(1))[0]/255
+                                            g = unpack("B", f.read(1))[0]/255
+                                            b = unpack("B", f.read(1))[0]/255
+                                            a = unpack("B", f.read(1))[0]/127
+                                            drawPixel(y,x,r,g,b,a)
+                                    f.seek(80,1)
+                                elif comprWidth == 256 and comprHeight == 64:
+                                    image_test = bpy.data.images.new(name="GHG Image 0x9000", width=256, height=64, alpha=True)
+                                    num_Pixels = len(image_test.pixels)
+                                    def grid(x,y):
+                                        return x + 256*y
+                                    def drawPixel(x,y, R,G,B,A):
+                                        pixelNumber = grid(x,y) * 4
+
+                                        image_test.pixels[pixelNumber] = R
+                                        image_test.pixels[pixelNumber+1] = G
+                                        image_test.pixels[pixelNumber+2] = B
+                                        image_test.pixels[pixelNumber+3] = A
+                                    for x in range(64):
+                                        for y in range(256):
+                                            r = unpack("B", f.read(1))[0]/255
+                                            g = unpack("B", f.read(1))[0]/255
+                                            b = unpack("B", f.read(1))[0]/255
+                                            a = unpack("B", f.read(1))[0]/127
+                                            drawPixel(y,x,r,g,b,a)
+                                    f.seek(80,1)
+                                elif comprWidth == 64 and comprHeight == 256:
+                                    image_test = bpy.data.images.new(name="GHG Image 0x9000", width=64, height=256, alpha=True)
+                                    num_Pixels = len(image_test.pixels)
+                                    def grid(x,y):
+                                        return x + 64*y
+                                    def drawPixel(x,y, R,G,B,A):
+                                        pixelNumber = grid(x,y) * 4
+
+                                        image_test.pixels[pixelNumber] = R
+                                        image_test.pixels[pixelNumber+1] = G
+                                        image_test.pixels[pixelNumber+2] = B
+                                        image_test.pixels[pixelNumber+3] = A
+                                    for x in range(256):
+                                        for y in range(64):
+                                            r = unpack("B", f.read(1))[0]/255
+                                            g = unpack("B", f.read(1))[0]/255
+                                            b = unpack("B", f.read(1))[0]/255
+                                            a = unpack("B", f.read(1))[0]/127
+                                            drawPixel(y,x,r,g,b,a)
+                                    f.seek(80,1)
+                            elif palleteOffset == 0x9800:
+                                if comprWidth == 256 and comprHeight == 128:
+                                    image_test = bpy.data.images.new(name="GHG Image 0x9800", width=256, height=128, alpha=True)
+                                    num_Pixels = len(image_test.pixels)
+                                    def grid(x,y):
+                                        return x + 256*y
+                                    def drawPixel(x,y, R,G,B):
+                                        pixelNumber = grid(x,y) * 4
+
+                                        image_test.pixels[pixelNumber] = R
+                                        image_test.pixels[pixelNumber+1] = G
+                                        image_test.pixels[pixelNumber+2] = B
+                                    for x in range(128):
+                                        for y in range(256):
+                                            r = unpack("B", f.read(1))[0]/255
+                                            g = unpack("B", f.read(1))[0]/255
+                                            b = unpack("B", f.read(1))[0]/255
+                                            drawPixel(y,x,r,g,b)
+                                    f.seek(80,1)
+                                elif comprWidth == 128 and comprHeight == 256:
+                                    image_test = bpy.data.images.new(name="GHG Image 0x9800", width=128, height=256, alpha=True)
+                                    num_Pixels = len(image_test.pixels)
+                                    def grid(x,y):
+                                        return x + 128*y
+                                    def drawPixel(x,y, R,G,B):
+                                        pixelNumber = grid(x,y) * 4
+
+                                        image_test.pixels[pixelNumber] = R
+                                        image_test.pixels[pixelNumber+1] = G
+                                        image_test.pixels[pixelNumber+2] = B
+                                    for x in range(256):
+                                        for y in range(128):
+                                            r = unpack("B", f.read(1))[0]/255
+                                            g = unpack("B", f.read(1))[0]/255
+                                            b = unpack("B", f.read(1))[0]/255
+                                            drawPixel(y,x,r,g,b)
+                                    f.seek(80,1)
+                            elif palleteOffset == 0xA000:
+                                if comprWidth == 256 and comprHeight == 128:
+                                    image_test = bpy.data.images.new(name="GHG Image 0xA000", width=256, height=128, alpha=True)
+                                    num_Pixels = len(image_test.pixels)
+                                    def grid(x,y):
+                                        return x + 256*y
+                                    def drawPixel(x,y, R,G,B,A):
+                                        pixelNumber = grid(x,y) * 4
+
+                                        image_test.pixels[pixelNumber] = R
+                                        image_test.pixels[pixelNumber+1] = G
+                                        image_test.pixels[pixelNumber+2] = B
+                                        image_test.pixels[pixelNumber+3] = A
+                                    for x in range(128):
+                                        for y in range(256):
+                                            r = unpack("B", f.read(1))[0]/255
+                                            g = unpack("B", f.read(1))[0]/255
+                                            b = unpack("B", f.read(1))[0]/255
+                                            a = unpack("B", f.read(1))[0]/127
+                                            drawPixel(y,x,r,g,b,a)
+                                    f.seek(80,1)
+                                elif comprWidth == 128 and comprHeight == 256:
+                                    image_test = bpy.data.images.new(name="GHG Image 0xA000", width=128, height=256, alpha=True)
+                                    num_Pixels = len(image_test.pixels)
+                                    def grid(x,y):
+                                        return x + 128*y
+                                    def drawPixel(x,y, R,G,B,A):
+                                        pixelNumber = grid(x,y) * 4
+
+                                        image_test.pixels[pixelNumber] = R
+                                        image_test.pixels[pixelNumber+1] = G
+                                        image_test.pixels[pixelNumber+2] = B
+                                        image_test.pixels[pixelNumber+3] = A
+                                    for x in range(256):
+                                        for y in range(128):
+                                            r = unpack("B", f.read(1))[0]/255
+                                            g = unpack("B", f.read(1))[0]/255
+                                            b = unpack("B", f.read(1))[0]/255
+                                            a = unpack("B", f.read(1))[0]/127
+                                            drawPixel(y,x,r,g,b,a)
+                                    f.seek(80,1)
+                            elif palleteOffset == 0x8100:
+                                if comprWidth == 32 and comprHeight == 32:
+                                    image_test = bpy.data.images.new(name="GHG Image 0x8100", width=32, height=32, alpha=True)
+                                    num_Pixels = len(image_test.pixels)
+                                    def grid(x,y):
+                                        return x + 32*y
+                                    def drawPixel(x,y, R,G,B,A):
+                                        pixelNumber = grid(x,y) * 4
+
+                                        image_test.pixels[pixelNumber] = R
+                                        image_test.pixels[pixelNumber+1] = G
+                                        image_test.pixels[pixelNumber+2] = B
+                                        image_test.pixels[pixelNumber+3] = A
+                                    for x in range(32):
+                                        for y in range(32):
+                                            r = unpack("B", f.read(1))[0]/255
+                                            g = unpack("B", f.read(1))[0]/255
+                                            b = unpack("B", f.read(1))[0]/255
+                                            a = unpack("B", f.read(1))[0]/127
+                                            drawPixel(y,x,r,g,b,a)
+                                    f.seek(80,1)
+                            elif palleteOffset == 0x8400:
+                                if comprWidth == 64 and comprHeight == 64:
+                                    image_test = bpy.data.images.new(name="GHG Image 0x8400", width=64, height=64, alpha=True)
+                                    num_Pixels = len(image_test.pixels)
+                                    def grid(x,y):
+                                        return x + 64*y
+                                    def drawPixel(x,y, R,G,B,A):
+                                        pixelNumber = grid(x,y) * 4
+
+                                        image_test.pixels[pixelNumber] = R
+                                        image_test.pixels[pixelNumber+1] = G
+                                        image_test.pixels[pixelNumber+2] = B
+                                        image_test.pixels[pixelNumber+3] = A
+                                    for x in range(64):
+                                        for y in range(64):
+                                            r = unpack("B", f.read(1))[0]/255
+                                            g = unpack("B", f.read(1))[0]/255
+                                            b = unpack("B", f.read(1))[0]/255
+                                            a = unpack("B", f.read(1))[0]/127
+                                            drawPixel(y,x,r,g,b,a)
+                                    f.seek(80,1)
+                            elif palleteOffset == 0xC000:
+                                if comprWidth == 256 and comprHeight == 256:
+                                    image_test = bpy.data.images.new(name="GHG Image 0xC000", width=256, height=256, alpha=True)
+                                    num_Pixels = len(image_test.pixels)
+                                    def grid(x,y):
+                                        return x + 256*y
+                                    def drawPixel(x,y, R,G,B,A):
+                                        pixelNumber = grid(x,y) * 4
+
+                                        image_test.pixels[pixelNumber] = R
+                                        image_test.pixels[pixelNumber+1] = G
+                                        image_test.pixels[pixelNumber+2] = B
+                                        image_test.pixels[pixelNumber+3] = A
+                                    for x in range(256):
+                                        for y in range(256):
+                                            r = unpack("B", f.read(1))[0]/255
+                                            g = unpack("B", f.read(1))[0]/255
+                                            b = unpack("B", f.read(1))[0]/255
+                                            a = unpack("B", f.read(1))[0]/127
+                                            drawPixel(y,x,r,g,b,a)
+                                    f.seek(80,1)
+                            elif palleteOffset == 0x80C0:
+                                if comprWidth == 32 and comprHeight == 32:
+                                    image_test = bpy.data.images.new(name="GHG Image 0x80C0", width=32, height=32, alpha=True)
+                                    num_Pixels = len(image_test.pixels)
+                                    def grid(x,y):
+                                        return x + 32*y
+                                    def drawPixel(x,y, R,G,B):
+                                        pixelNumber = grid(x,y) * 4
+
+                                        image_test.pixels[pixelNumber] = R
+                                        image_test.pixels[pixelNumber+1] = G
+                                        image_test.pixels[pixelNumber+2] = B
+                                    for x in range(32):
+                                        for y in range(32):
+                                            r = unpack("B", f.read(1))[0]/255
+                                            g = unpack("B", f.read(1))[0]/255
+                                            b = unpack("B", f.read(1))[0]/255
+                                            drawPixel(y,x,r,g,b)
+                                    f.seek(80,1)
+                            elif palleteOffset == 0x8300:
+                                if comprWidth == 64 and comprHeight == 64:
+                                    image_test = bpy.data.images.new(name="GHG Image 0x8300", width=64, height=64, alpha=True)
+                                    num_Pixels = len(image_test.pixels)
+                                    def grid(x,y):
+                                        return x + 64*y
+                                    def drawPixel(x,y, R,G,B):
+                                        pixelNumber = grid(x,y) * 4
+
+                                        image_test.pixels[pixelNumber] = R
+                                        image_test.pixels[pixelNumber+1] = G
+                                        image_test.pixels[pixelNumber+2] = B
+                                    for x in range(64):
+                                        for y in range(64):
+                                            r = unpack("B", f.read(1))[0]/255
+                                            g = unpack("B", f.read(1))[0]/255
+                                            b = unpack("B", f.read(1))[0]/255
+                                            drawPixel(y,x,r,g,b)
+                                    f.seek(80,1)
                         
             f.seek(NamedtableEntrySize1,0)
             ntbl_buffer = bio(f.read(NamedtableEntrySize1))
