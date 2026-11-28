@@ -787,6 +787,23 @@ def GHG_mesh(f, filepath):
                                 image.pixels.foreach_set(rgba)
                                 image.update()
                                 f.seek(80,1)
+                        elif palleteOffset == 0x8800:
+                            if comprWidth == 128 and comprHeight == 64:
+                                texture = read_ghg_rgba(
+                                    f,
+                                    offset=f.tell(),
+                                    width=128,
+                                    height=64,
+                                    name="GHG 0x8800 RGBA"
+                                )
+                            elif comprWidth == 64 and comprHeight == 128:
+                                texture = read_ghg_rgba(
+                                    f,
+                                    offset=f.tell(),
+                                    width=64,
+                                    height=128,
+                                    name="GHG 0x8800 RGBA"
+                                )
                         elif palleteOffset == 0xA000:
                             if comprWidth == 256 and comprHeight == 128:
                                 
@@ -797,7 +814,6 @@ def GHG_mesh(f, filepath):
                                     height=128,
                                     name="GHG 0xA000 RGBA"
                                 )
-                                print(f.tell())
                             elif comprWidth == 128 and comprHeight == 256:
                                 texture = read_ghg_rgba(
                                     f,
@@ -813,6 +829,22 @@ def GHG_mesh(f, filepath):
                                     offset=f.tell(),
                                     width=128,
                                     height=128,
+                                    name="GHG 0x9000 RGBA"
+                                )
+                            elif comprWidth == 256 and comprHeight == 64:
+                                texture = read_ghg_rgba(
+                                    f,
+                                    offset=f.tell(),
+                                    width=256,
+                                    height=64,
+                                    name="GHG 0x9000 RGBA"
+                                )
+                            elif comprWidth == 64 and comprHeight == 256:
+                                texture = read_ghg_rgba(
+                                    f,
+                                    offset=f.tell(),
+                                    width=64,
+                                    height=256,
                                     name="GHG 0x9000 RGBA"
                                 )
                         elif palleteOffset == 0xC000:
@@ -888,6 +920,69 @@ def GHG_mesh(f, filepath):
                             image.pixels.foreach_set(rgba)
                             image.update()
                             f.seek(80,1)
+                        elif palleteOffset == 0x9800:
+                            if comprWidth == 256 and comprHeight == 128:
+                                width=256
+                                height=128
+                                data = f.read(width*height*3)
+                                
+                                pil = Image.frombytes(
+                                    "RGB",
+                                    (width,height),
+                                    data
+                                )
+                                
+                                pil = pil.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+                                
+                                pil = pil.convert("RGBA")
+                                
+                                rgba = [
+                                    c / 255
+                                    for pixel in pil.getdata()
+                                    for c in pixel
+                                ]
+                                
+                                image = bpy.data.images.new(
+                                    name="GHG 0x9800 RGBA",
+                                    width=256,
+                                    height=128,
+                                    alpha=True
+                                )
+                                
+                                image.pixels.foreach_set(rgba)
+                                image.update()
+                                f.seek(80,1)
+                            elif comprWidth == 128 and comprHeight == 256:
+                                width=128
+                                height=256
+                                data = f.read(width*height*3)
+                                
+                                pil = Image.frombytes(
+                                    "RGB",
+                                    (width,height),
+                                    data
+                                )
+                                
+                                pil = pil.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+                                
+                                pil = pil.convert("RGBA")
+                                
+                                rgba = [
+                                    c / 255
+                                    for pixel in pil.getdata()
+                                    for c in pixel
+                                ]
+                                
+                                image = bpy.data.images.new(
+                                    name="GHG 0x9800 RGBA",
+                                    width=128,
+                                    height=256,
+                                    alpha=True
+                                )
+                                
+                                image.pixels.foreach_set(rgba)
+                                image.update()
+                                f.seek(80,1)
                         
             f.seek(NamedtableEntrySize1,0)
             ntbl_buffer = bio(f.read(NamedtableEntrySize1))
@@ -1127,13 +1222,11 @@ def GHG_mesh(f, filepath):
                     
                     uvx, uvy = struct.unpack("<2h", f.read(4))
 
-                    vertices3a.append(
-                        (float(x)/4096, float(z)/4096, float(y)/4096)
-                    )
+                    vertices3a.append((round(float(x/4096),4), round(float(z/4096),4), round(float(y/4096),4)))
                     
-                    uvs3a.append((float(uvx)/4096, float(-uvy)/4096))
+                    uvs3a.append((round(float(uvx/4096),4), round(float(-uvy/4096),4)))
                     
-                    vnz_z.append(fnz)
+                    vnz_z.append(round(fnz,4))
                     
                     
 
