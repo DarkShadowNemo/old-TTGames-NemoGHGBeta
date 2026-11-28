@@ -51,6 +51,42 @@ def read_ghg_rgba(f, offset, width, height, name):
 
     return image
 
+def read_ghg_black(f, offset, width, height, name):
+    f.seek(offset)
+
+    data = f.read(width*height*4)
+    
+    
+
+    if len(data) != width * height * 4:
+        raise ValueError("not enough rgba textures")
+
+    pil = Image.frombytes(
+        "RGBA",
+        (width, height),
+        data
+    )
+
+    pil = pil.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+    
+    pixels=[]
+    for r, g,b,a in pil.getdata():
+        pixels.extend((0,0,0,1))
+
+    image = bpy.data.images.new(
+        name=name,
+        width=width,
+        height=height,
+        alpha=True
+    )
+
+    image.pixels.foreach_set(pixels)
+    image.update()
+    
+    f.seek(80,1)
+
+    return image
+
 def truncate_cstr(s: bytes) -> bytes:
     index = s.find(0)
     if index == -1: return s
@@ -64,6 +100,8 @@ def fetch_cstr(f: 'filelike') -> bytearray:
     return build
 
 def GHG_mesh(f, filepath):
+
+    skininfos={}
 
     imgsizelists=[]
     weightvertex3a=[]
@@ -574,13 +612,11 @@ def GHG_mesh(f, filepath):
                         
                         uvx, uvy = struct.unpack("<2h", f.read(4))
 
-                        vertices3a.append(
-                            (float(x)/4096, float(z)/4096, float(y)/4096)
-                        )
-                        
-                        uvs3a.append((float(uvx)/4096, float(-uvy)/4096))
-                        
-                        vnz_z.append(fnz)
+                        vertices3a.append((round(float(x/4096),4), round(float(z/4096),4), round(float(y/4096),4)))
+
+                        uvs3a.append((round(float(uvx/4096),4), round(float(-uvy/4096),4)))
+
+                        vnz_z.append(round(fnz,4))
                         
                         
 
@@ -708,56 +744,188 @@ def GHG_mesh(f, filepath):
                     palleteOffset = unpack("<H", f.read(2))[0]
                     f.seek(size_1aa,1)
                     if blender_image:
-                        if palleteOffset == 0x8100:
-                            texture = read_ghg_rgba(
-                                f,
-                                offset=f.tell(),
-                                width=32,
-                                height=32,
-                                name="GHG 0x8100 RGBA"
-                            )
-                        elif palleteOffset == 0x8400:
-                            texture = read_ghg_rgba(
-                                f,
-                                offset=f.tell(),
-                                width=64,
-                                height=64,
-                                name="GHG 0x8400 RGBA"
-                            )
-                        elif palleteOffset == 0x8600:
-                            if comprWidth == 64 and comprHeight == 128:
-                                width=64
-                                height=128
-                                data = f.read(width*height*3)
-                                
-                                pil = Image.frombytes(
-                                    "RGB",
-                                    (width,height),
-                                    data
+                        if type5 == 2:
+                            if palleteOffset == 0x8100:
+                                texture = read_ghg_black(
+                                    f,
+                                    offset=f.tell(),
+                                    width=32,
+                                    height=32,
+                                    name="GHG 0x8100 RGBA"
                                 )
-                                
-                                pil = pil.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-                                
-                                pil = pil.convert("RGBA")
-                                
-                                rgba = [
-                                    c / 255
-                                    for pixel in pil.getdata()
-                                    for c in pixel
-                                ]
-                                
-                                image = bpy.data.images.new(
-                                    name="GHG 0x8600 RGBA",
+                            elif palleteOffset == 0x8400:
+                                texture = read_ghg_black(
+                                    f,
+                                    offset=f.tell(),
                                     width=64,
-                                    height=128,
-                                    alpha=True
+                                    height=64,
+                                    name="GHG 0x8400 RGBA"
+                                )
+                            elif palleteOffset == 0x8600:
+                                if comprWidth == 64 and comprHeight == 128:
+                                    width=64
+                                    height=128
+                                    data = f.read(width*height*3)
+                                    
+                                    pil = Image.frombytes(
+                                        "RGB",
+                                        (width,height),
+                                        data
+                                    )
+                                    
+                                    pil = pil.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+                                    
+                                    pil = pil.convert("RGBA")
+                                    
+                                    rgba = [
+                                        c / 255
+                                        for pixel in pil.getdata()
+                                        for c in pixel
+                                    ]
+                                    
+                                    image = bpy.data.images.new(
+                                        name="GHG 0x8600 RGBA",
+                                        width=64,
+                                        height=128,
+                                    )
+                                    
+                                    image.pixels.foreach_set(rgba)
+                                    image.update()
+                                    f.seek(80,1)
+                                elif comprWidth == 128 and comprHeight == 64:
+                                    width=128
+                                    height=64
+                                    data = f.read(width*height*3)
+                                    
+                                    pil = Image.frombytes(
+                                        "RGB",
+                                        (width,height),
+                                        data
+                                    )
+                                    
+                                    pil = pil.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+                                    
+                                    pil = pil.convert("RGBA")
+                                    
+                                    rgba = [
+                                        c / 255
+                                        for pixel in pil.getdata()
+                                        for c in pixel
+                                    ]
+                                    
+                                    image = bpy.data.images.new(
+                                        name="GHG 0x8600 RGBA",
+                                        width=128,
+                                        height=64,
+                                    )
+                                    
+                                    image.pixels.foreach_set(rgba)
+                                    image.update()
+                                    f.seek(80,1)
+                            elif palleteOffset == 0x8800:
+                                if comprWidth == 128 and comprHeight == 64:
+                                    texture = read_ghg_black(
+                                        f,
+                                        offset=f.tell(),
+                                        width=128,
+                                        height=64,
+                                        name="GHG 0x8800 RGBA"
+                                    )
+                                elif comprWidth == 64 and comprHeight == 128:
+                                    texture = read_ghg_black(
+                                        f,
+                                        offset=f.tell(),
+                                        width=64,
+                                        height=128,
+                                        name="GHG 0x8800 RGBA"
+                                    )
+                            elif palleteOffset == 0xA000:
+                                if comprWidth == 256 and comprHeight == 128:
+                                    
+                                    texture = read_ghg_black(
+                                        f,
+                                        offset=f.tell(),
+                                        width=256,
+                                        height=128,
+                                        name="GHG 0xA000 RGBA"
+                                    )
+                                elif comprWidth == 128 and comprHeight == 256:
+                                    texture = read_ghg_black(
+                                        f,
+                                        offset=f.tell(),
+                                        width=128,
+                                        height=256,
+                                        name="GHG 0xA000 RGBA"
+                                    )
+                            elif palleteOffset == 0x9000:
+                                if comprWidth == 128 and comprHeight == 128:
+                                    texture = read_ghg_black(
+                                        f,
+                                        offset=f.tell(),
+                                        width=128,
+                                        height=128,
+                                        name="GHG 0x9000 RGBA"
+                                    )
+                                elif comprWidth == 256 and comprHeight == 64:
+                                    texture = read_ghg_black(
+                                        f,
+                                        offset=f.tell(),
+                                        width=256,
+                                        height=64,
+                                        name="GHG 0x9000 RGBA"
+                                    )
+                                elif comprWidth == 64 and comprHeight == 256:
+                                    texture = read_ghg_black(
+                                        f,
+                                        offset=f.tell(),
+                                        width=64,
+                                        height=256,
+                                        name="GHG 0x9000 RGBA"
+                                    )
+                            elif palleteOffset == 0xC000:
+                                texture = read_ghg_black(
+                                    f,
+                                    offset=f.tell(),
+                                    width=256,
+                                    height=256,
+                                    name="GHG 0xC000 RGBA"
                                 )
                                 
-                                image.pixels.foreach_set(rgba)
-                                image.update()
-                                f.seek(80,1)
-                            elif comprWidth == 128 and comprHeight == 64:
-                                width=128
+                            elif palleteOffset == 0x80C0:
+                                if comprWidth == 32 and comprHeight == 32:
+                                    
+                                    width=32
+                                    height=32
+                                    data = f.read(width*height*3)
+                                    
+                                    pil = Image.frombytes(
+                                        "RGB",
+                                        (width,height),
+                                        data
+                                    )
+                                    
+                                    pil = pil.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+                                    
+                                    pil = pil.convert("RGBA")
+                                    
+                                    rgba = [
+                                        c / 255
+                                        for pixel in pil.getdata()
+                                        for c in pixel
+                                    ]
+                                    
+                                    image = bpy.data.images.new(
+                                        name="GHG 0x80C0 RGBA",
+                                        width=32,
+                                        height=32,
+                                        alpha=True
+                                    )
+                                    
+                                    image.pixels.foreach_set(rgba)
+                                    image.update()
+                                    f.seek(80,1)
+                            elif palleteOffset == 0x8300:
+                                width=64
                                 height=64
                                 data = f.read(width*height*3)
                                 
@@ -778,8 +946,8 @@ def GHG_mesh(f, filepath):
                                 ]
                                 
                                 image = bpy.data.images.new(
-                                    name="GHG 0x8600 RGBA",
-                                    width=128,
+                                    name="GHG 0x8300 RGBA",
+                                    width=64,
                                     height=64,
                                     alpha=True
                                 )
@@ -787,174 +955,254 @@ def GHG_mesh(f, filepath):
                                 image.pixels.foreach_set(rgba)
                                 image.update()
                                 f.seek(80,1)
-                        elif palleteOffset == 0x8800:
-                            if comprWidth == 128 and comprHeight == 64:
+                            elif palleteOffset == 0x9800:
+                                if comprWidth == 256 and comprHeight == 128:
+                                    width=256
+                                    height=128
+                                    data = f.read(width*height*3)
+                                    
+                                    pil = Image.frombytes(
+                                        "RGB",
+                                        (width,height),
+                                        data
+                                    )
+                                    
+                                    pil = pil.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+                                    
+                                    pil = pil.convert("RGBA")
+                                    
+                                    rgba = [
+                                        c / 255
+                                        for pixel in pil.getdata()
+                                        for c in pixel
+                                    ]
+                                    
+                                    image = bpy.data.images.new(
+                                        name="GHG 0x9800 RGBA",
+                                        width=256,
+                                        height=128,
+                                        alpha=True
+                                    )
+                                    
+                                    image.pixels.foreach_set(rgba)
+                                    image.update()
+                                    f.seek(80,1)
+                                elif comprWidth == 128 and comprHeight == 256:
+                                    width=128
+                                    height=256
+                                    data = f.read(width*height*3)
+                                    
+                                    pil = Image.frombytes(
+                                        "RGB",
+                                        (width,height),
+                                        data
+                                    )
+                                    
+                                    pil = pil.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+                                    
+                                    pil = pil.convert("RGBA")
+                                    
+                                    rgba = [
+                                        c / 255
+                                        for pixel in pil.getdata()
+                                        for c in pixel
+                                    ]
+                                    
+                                    image = bpy.data.images.new(
+                                        name="GHG 0x9800 RGBA",
+                                        width=128,
+                                        height=256,
+                                        alpha=True
+                                    )
+                                    
+                                    image.pixels.foreach_set(rgba)
+                                    image.update()
+                                    f.seek(80,1)
+                        elif type5 == 3:
+                            if palleteOffset == 0x8100:
                                 texture = read_ghg_rgba(
                                     f,
                                     offset=f.tell(),
-                                    width=128,
-                                    height=64,
-                                    name="GHG 0x8800 RGBA"
-                                )
-                            elif comprWidth == 64 and comprHeight == 128:
-                                texture = read_ghg_rgba(
-                                    f,
-                                    offset=f.tell(),
-                                    width=64,
-                                    height=128,
-                                    name="GHG 0x8800 RGBA"
-                                )
-                        elif palleteOffset == 0xA000:
-                            if comprWidth == 256 and comprHeight == 128:
-                                
-                                texture = read_ghg_rgba(
-                                    f,
-                                    offset=f.tell(),
-                                    width=256,
-                                    height=128,
-                                    name="GHG 0xA000 RGBA"
-                                )
-                            elif comprWidth == 128 and comprHeight == 256:
-                                texture = read_ghg_rgba(
-                                    f,
-                                    offset=f.tell(),
-                                    width=128,
-                                    height=256,
-                                    name="GHG 0xA000 RGBA"
-                                )
-                        elif palleteOffset == 0x9000:
-                            if comprWidth == 128 and comprHeight == 128:
-                                texture = read_ghg_rgba(
-                                    f,
-                                    offset=f.tell(),
-                                    width=128,
-                                    height=128,
-                                    name="GHG 0x9000 RGBA"
-                                )
-                            elif comprWidth == 256 and comprHeight == 64:
-                                texture = read_ghg_rgba(
-                                    f,
-                                    offset=f.tell(),
-                                    width=256,
-                                    height=64,
-                                    name="GHG 0x9000 RGBA"
-                                )
-                            elif comprWidth == 64 and comprHeight == 256:
-                                texture = read_ghg_rgba(
-                                    f,
-                                    offset=f.tell(),
-                                    width=64,
-                                    height=256,
-                                    name="GHG 0x9000 RGBA"
-                                )
-                        elif palleteOffset == 0xC000:
-                            texture = read_ghg_rgba(
-                                f,
-                                offset=f.tell(),
-                                width=256,
-                                height=256,
-                                name="GHG 0xC000 RGBA"
-                            )
-                            
-                        elif palleteOffset == 0x80C0:
-                            if comprWidth == 32 and comprHeight == 32:
-                                
-                                width=32
-                                height=32
-                                data = f.read(width*height*3)
-                                
-                                pil = Image.frombytes(
-                                    "RGB",
-                                    (width,height),
-                                    data
-                                )
-                                
-                                pil = pil.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-                                
-                                pil = pil.convert("RGBA")
-                                
-                                rgba = [
-                                    c / 255
-                                    for pixel in pil.getdata()
-                                    for c in pixel
-                                ]
-                                
-                                image = bpy.data.images.new(
-                                    name="GHG 0x80C0 RGBA",
                                     width=32,
                                     height=32,
-                                    alpha=True
+                                    name="GHG 0x8100 RGBA"
                                 )
-                                
-                                image.pixels.foreach_set(rgba)
-                                image.update()
-                                f.seek(80,1)
-                        elif palleteOffset == 0x8300:
-                            width=64
-                            height=64
-                            data = f.read(width*height*3)
-                            
-                            pil = Image.frombytes(
-                                "RGB",
-                                (width,height),
-                                data
-                            )
-                            
-                            pil = pil.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-                            
-                            pil = pil.convert("RGBA")
-                            
-                            rgba = [
-                                c / 255
-                                for pixel in pil.getdata()
-                                for c in pixel
-                            ]
-                            
-                            image = bpy.data.images.new(
-                                name="GHG 0x8300 RGBA",
-                                width=64,
-                                height=64,
-                                alpha=True
-                            )
-                            
-                            image.pixels.foreach_set(rgba)
-                            image.update()
-                            f.seek(80,1)
-                        elif palleteOffset == 0x9800:
-                            if comprWidth == 256 and comprHeight == 128:
-                                width=256
-                                height=128
-                                data = f.read(width*height*3)
-                                
-                                pil = Image.frombytes(
-                                    "RGB",
-                                    (width,height),
-                                    data
+                            elif palleteOffset == 0x8400:
+                                texture = read_ghg_rgba(
+                                    f,
+                                    offset=f.tell(),
+                                    width=64,
+                                    height=64,
+                                    name="GHG 0x8400 RGBA"
                                 )
-                                
-                                pil = pil.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-                                
-                                pil = pil.convert("RGBA")
-                                
-                                rgba = [
-                                    c / 255
-                                    for pixel in pil.getdata()
-                                    for c in pixel
-                                ]
-                                
-                                image = bpy.data.images.new(
-                                    name="GHG 0x9800 RGBA",
+                            elif palleteOffset == 0x8600:
+                                if comprWidth == 64 and comprHeight == 128:
+                                    width=64
+                                    height=128
+                                    data = f.read(width*height*3)
+                                    
+                                    pil = Image.frombytes(
+                                        "RGB",
+                                        (width,height),
+                                        data
+                                    )
+                                    
+                                    pil = pil.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+                                    
+                                    pil = pil.convert("RGBA")
+                                    
+                                    rgba = [
+                                        c / 255
+                                        for pixel in pil.getdata()
+                                        for c in pixel
+                                    ]
+                                    
+                                    image = bpy.data.images.new(
+                                        name="GHG 0x8600 RGBA",
+                                        width=64,
+                                        height=128,
+                                        alpha=True
+                                    )
+                                    
+                                    image.pixels.foreach_set(rgba)
+                                    image.update()
+                                    f.seek(80,1)
+                                elif comprWidth == 128 and comprHeight == 64:
+                                    width=128
+                                    height=64
+                                    data = f.read(width*height*3)
+                                    
+                                    pil = Image.frombytes(
+                                        "RGB",
+                                        (width,height),
+                                        data
+                                    )
+                                    
+                                    pil = pil.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+                                    
+                                    pil = pil.convert("RGBA")
+                                    
+                                    rgba = [
+                                        c / 255
+                                        for pixel in pil.getdata()
+                                        for c in pixel
+                                    ]
+                                    
+                                    image = bpy.data.images.new(
+                                        name="GHG 0x8600 RGBA",
+                                        width=128,
+                                        height=64,
+                                        alpha=True
+                                    )
+                                    
+                                    image.pixels.foreach_set(rgba)
+                                    image.update()
+                                    f.seek(80,1)
+                            elif palleteOffset == 0x8800:
+                                if comprWidth == 128 and comprHeight == 64:
+                                    texture = read_ghg_rgba(
+                                        f,
+                                        offset=f.tell(),
+                                        width=128,
+                                        height=64,
+                                        name="GHG 0x8800 RGBA"
+                                    )
+                                elif comprWidth == 64 and comprHeight == 128:
+                                    texture = read_ghg_rgba(
+                                        f,
+                                        offset=f.tell(),
+                                        width=64,
+                                        height=128,
+                                        name="GHG 0x8800 RGBA"
+                                    )
+                            elif palleteOffset == 0xA000:
+                                if comprWidth == 256 and comprHeight == 128:
+                                    
+                                    texture = read_ghg_rgba(
+                                        f,
+                                        offset=f.tell(),
+                                        width=256,
+                                        height=128,
+                                        name="GHG 0xA000 RGBA"
+                                    )
+                                elif comprWidth == 128 and comprHeight == 256:
+                                    texture = read_ghg_rgba(
+                                        f,
+                                        offset=f.tell(),
+                                        width=128,
+                                        height=256,
+                                        name="GHG 0xA000 RGBA"
+                                    )
+                            elif palleteOffset == 0x9000:
+                                if comprWidth == 128 and comprHeight == 128:
+                                    texture = read_ghg_rgba(
+                                        f,
+                                        offset=f.tell(),
+                                        width=128,
+                                        height=128,
+                                        name="GHG 0x9000 RGBA"
+                                    )
+                                elif comprWidth == 256 and comprHeight == 64:
+                                    texture = read_ghg_rgba(
+                                        f,
+                                        offset=f.tell(),
+                                        width=256,
+                                        height=64,
+                                        name="GHG 0x9000 RGBA"
+                                    )
+                                elif comprWidth == 64 and comprHeight == 256:
+                                    texture = read_ghg_rgba(
+                                        f,
+                                        offset=f.tell(),
+                                        width=64,
+                                        height=256,
+                                        name="GHG 0x9000 RGBA"
+                                    )
+                            elif palleteOffset == 0xC000:
+                                texture = read_ghg_rgba(
+                                    f,
+                                    offset=f.tell(),
                                     width=256,
-                                    height=128,
-                                    alpha=True
+                                    height=256,
+                                    name="GHG 0xC000 RGBA"
                                 )
                                 
-                                image.pixels.foreach_set(rgba)
-                                image.update()
-                                f.seek(80,1)
-                            elif comprWidth == 128 and comprHeight == 256:
-                                width=128
-                                height=256
+                            elif palleteOffset == 0x80C0:
+                                if comprWidth == 32 and comprHeight == 32:
+                                    
+                                    width=32
+                                    height=32
+                                    data = f.read(width*height*3)
+                                    
+                                    pil = Image.frombytes(
+                                        "RGB",
+                                        (width,height),
+                                        data
+                                    )
+                                    
+                                    pil = pil.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+                                    
+                                    pil = pil.convert("RGBA")
+                                    
+                                    rgba = [
+                                        c / 255
+                                        for pixel in pil.getdata()
+                                        for c in pixel
+                                    ]
+                                    
+                                    image = bpy.data.images.new(
+                                        name="GHG 0x80C0 RGBA",
+                                        width=32,
+                                        height=32,
+                                        alpha=True
+                                    )
+                                    
+                                    image.pixels.foreach_set(rgba)
+                                    image.update()
+                                    f.seek(80,1)
+                            elif palleteOffset == 0x8300:
+                                width=64
+                                height=64
                                 data = f.read(width*height*3)
                                 
                                 pil = Image.frombytes(
@@ -974,14 +1222,141 @@ def GHG_mesh(f, filepath):
                                 ]
                                 
                                 image = bpy.data.images.new(
-                                    name="GHG 0x9800 RGBA",
-                                    width=128,
-                                    height=256,
+                                    name="GHG 0x8300 RGBA",
+                                    width=64,
+                                    height=64,
                                     alpha=True
                                 )
                                 
                                 image.pixels.foreach_set(rgba)
                                 image.update()
+                                f.seek(80,1)
+                            elif palleteOffset == 0x9800:
+                                if comprWidth == 256 and comprHeight == 128:
+                                    width=256
+                                    height=128
+                                    data = f.read(width*height*3)
+                                    
+                                    pil = Image.frombytes(
+                                        "RGB",
+                                        (width,height),
+                                        data
+                                    )
+                                    
+                                    pil = pil.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+                                    
+                                    pil = pil.convert("RGBA")
+                                    
+                                    rgba = [
+                                        c / 255
+                                        for pixel in pil.getdata()
+                                        for c in pixel
+                                    ]
+                                    
+                                    image = bpy.data.images.new(
+                                        name="GHG 0x9800 RGBA",
+                                        width=256,
+                                        height=128,
+                                        alpha=True
+                                    )
+                                    
+                                    image.pixels.foreach_set(rgba)
+                                    image.update()
+                                    f.seek(80,1)
+                                elif comprWidth == 128 and comprHeight == 256:
+                                    width=128
+                                    height=256
+                                    data = f.read(width*height*3)
+                                    
+                                    pil = Image.frombytes(
+                                        "RGB",
+                                        (width,height),
+                                        data
+                                    )
+                                    
+                                    pil = pil.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+                                    
+                                    pil = pil.convert("RGBA")
+                                    
+                                    rgba = [
+                                        c / 255
+                                        for pixel in pil.getdata()
+                                        for c in pixel
+                                    ]
+                                    
+                                    image = bpy.data.images.new(
+                                        name="GHG 0x9800 RGBA",
+                                        width=128,
+                                        height=256,
+                                        alpha=True
+                                    )
+                                    
+                                    image.pixels.foreach_set(rgba)
+                                    image.update()
+                                    f.seek(80,1)
+                    else:
+                        if type5 == 2:
+                            pass
+                        elif type5 == 3:
+                            if palleteOffset == 0x8100:
+                                image_test = bpy.data.images.new(name="GHG Image 0x8100", width=32, height=32, alpha=True)
+                                num_Pixels = len(image_test.pixels)
+                                def grid(x,y):
+                                    return x + 32*y
+                                def drawPixel(x,y, R,G,B,A):
+                                    pixelNumber = grid(x,y) * 4
+
+                                    image_test.pixels[pixelNumber] = R
+                                    image_test.pixels[pixelNumber+1] = G
+                                    image_test.pixels[pixelNumber+2] = B
+                                    image_test.pixels[pixelNumber+3] = A
+                                for x in range(32):
+                                    for y in range(32):
+                                        r = unpack("B", f.read(1))[0]/255
+                                        g = unpack("B", f.read(1))[0]/255
+                                        b = unpack("B", f.read(1))[0]/255
+                                        a = unpack("B", f.read(1))[0]/127
+                                        drawPixel(y,x,r,g,b,a)
+                                f.seek(80,1)
+                            elif palleteOffset == 0x8400:
+                                image_test = bpy.data.images.new(name="GHG Image 0x8400", width=64, height=64, alpha=True)
+                                num_Pixels = len(image_test.pixels)
+                                def grid(x,y):
+                                    return x + 64*y
+                                def drawPixel(x,y, R,G,B,A):
+                                    pixelNumber = grid(x,y) * 4
+
+                                    image_test.pixels[pixelNumber] = R
+                                    image_test.pixels[pixelNumber+1] = G
+                                    image_test.pixels[pixelNumber+2] = B
+                                    image_test.pixels[pixelNumber+3] = A
+                                for x in range(64):
+                                    for y in range(64):
+                                        r = unpack("B", f.read(1))[0]/255
+                                        g = unpack("B", f.read(1))[0]/255
+                                        b = unpack("B", f.read(1))[0]/255
+                                        a = unpack("B", f.read(1))[0]/127
+                                        drawPixel(y,x,r,g,b,a)
+                                f.seek(80,1)
+                            elif palleteOffset == 0xC000:
+                                image_test = bpy.data.images.new(name="GHG Image 0xC000", width=256, height=256, alpha=True)
+                                num_Pixels = len(image_test.pixels)
+                                def grid(x,y):
+                                    return x + 256*y
+                                def drawPixel(x,y, R,G,B,A):
+                                    pixelNumber = grid(x,y) * 4
+
+                                    image_test.pixels[pixelNumber] = R
+                                    image_test.pixels[pixelNumber+1] = G
+                                    image_test.pixels[pixelNumber+2] = B
+                                    image_test.pixels[pixelNumber+3] = A
+                                for x in range(256):
+                                    for y in range(256):
+                                        r = unpack("B", f.read(1))[0]/255
+                                        g = unpack("B", f.read(1))[0]/255
+                                        b = unpack("B", f.read(1))[0]/255
+                                        a = unpack("B", f.read(1))[0]/127
+                                        drawPixel(y,x,r,g,b,a)
                                 f.seek(80,1)
                         
             f.seek(NamedtableEntrySize1,0)
