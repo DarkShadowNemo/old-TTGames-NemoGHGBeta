@@ -743,10 +743,55 @@ def GHG_mesh(f, filepath):
                     flags3 = unpack("<I", f.read(4))[0]
                     zero11 = unpack("<I", f.read(4))[0]
                     palleteOffset = unpack("<H", f.read(2))[0]
-                    f.seek(size_1aa,1)
+                    f.seek(14,1)
                     if blender_image:
                         if type5 == 3:
-                            if palleteOffset == 0x8080:
+                            if palleteOffset == 0x8008:
+                                numColors = 16
+                                pallete = []
+                                for _ in range(numColors):
+                                    r = unpack("B", f.read(1))[0]
+                                    g = unpack("B", f.read(1))[0]
+                                    b = unpack("B", f.read(1))[0]
+                                    a = unpack("B", f.read(1))[0]
+
+                                    pallete.append((
+                                        r/255.0,
+                                        g/255.0,
+                                        b/255.0,
+                                        a/127.0
+                                    ))
+                                f.seek(32,1)
+                                indexed_data = f.read((width*height)//2)
+
+                                pixels = []
+
+                                for  pair in indexed_data:
+                                    lo = pair & 0x0F
+                                    hi = pair >> 4
+
+                                    pixels.extend(pallete[lo])
+                                    pixels.extend(pallete[hi])
+
+                                
+                                image = bpy.data.images.new(
+                                    "GHG_0x8008",
+                                    width=width,
+                                    height=height,
+                                    alpha=True
+                                )
+
+                                stride = width * 4
+                                pixels = [
+                                    c
+                                    for y in reversed(range(height))
+                                    for c in pixels[y*stride:(y+1)*stride]
+                                ]
+
+                                image.pixels.foreach_set(pixels)
+                                image.update()
+                                image.pack()
+                            elif palleteOffset == 0x8080:
                                 numColors = 256
 
                                 parts = numColors // 32
@@ -774,7 +819,7 @@ def GHG_mesh(f, filepath):
                                                 r,g,b,a = raw_pallete[idx]
                                                 pallete.append((r/255,g/255,b/255,a/127))
 
-                                indexed_data = f.read(width*height)
+                                indexed_data = f.read(height*width)
                                 shift = width // 4
                                 new_data = bytearray()
                                 
@@ -790,10 +835,110 @@ def GHG_mesh(f, filepath):
                                     r,g,b,a = pallete[idx]
                                     pixels.extend((r,g,b,a))
                                     
-                                if len(pixels) == width*height*4:
+                                if len(pixels) == height*width*4:
                                     
 
-                                    texture = bpy.data.images.new(name="GHG_0x8080",width=height,height=width,alpha=True)
+                                    texture = bpy.data.images.new(name="GHG_0x8080",width=width,height=height,alpha=True)
+                                    texture.pixels.foreach_set(pixels)
+                                    texture.update()
+                                    texture.pack()
+                                    f.seek(32,1)
+                                else:
+                                    print(len(pixels))
+                        elif type5 == 2:
+                            if palleteOffset == 0x8008:
+                                numColors = 16
+                                pallete = []
+                                for _ in range(numColors):
+                                    r = unpack("B", f.read(1))[0]
+                                    g = unpack("B", f.read(1))[0]
+                                    b = unpack("B", f.read(1))[0]
+                                    a = unpack("B", f.read(1))[0]
+
+                                    pallete.append((
+                                        r/255.0*0,
+                                        g/255.0*0,
+                                        b/255.0*0,
+                                        a/127.0*0+1
+                                    ))
+                                f.seek(32,1)
+                                indexed_data = f.read((width*height)//2)
+
+                                pixels = []
+
+                                for  pair in indexed_data:
+                                    lo = pair & 0x0F
+                                    hi = pair >> 4
+
+                                    pixels.extend(pallete[lo])
+                                    pixels.extend(pallete[hi])
+
+                                
+                                image = bpy.data.images.new(
+                                    "GHG_0x8008_black",
+                                    width=width,
+                                    height=height,
+                                    alpha=True
+                                )
+
+                                stride = width * 4
+                                pixels = [
+                                    c
+                                    for y in reversed(range(height))
+                                    for c in pixels[y*stride:(y+1)*stride]
+                                ]
+
+                                image.pixels.foreach_set(pixels)
+                                image.update()
+                                image.pack()
+                            elif palleteOffset == 0x8080:
+                                numColors = 256
+
+                                parts = numColors // 32
+                                stripes = 2
+                                colors = 8
+                                blocks_ = 2
+
+                                raw_pallete = [
+                                    unpack("4B", f.read(4))
+                                    for _ in range(numColors)
+                                ]
+                                pallete = []
+
+                                for part in range(parts):
+                                    for block in range(blocks_):
+                                        for stripe in range(stripes):
+                                            for color in range(colors):
+                                                idx = (
+                                                    part * colors * stripes * blocks_
+                                                    + block * colors
+                                                    + stripe * stripes * colors
+                                                    + color
+                                                )
+
+                                                r,g,b,a = raw_pallete[idx]
+                                                pallete.append((r/255*0,g/255*0,b/255*0,1))
+
+                                indexed_data = f.read(height*width)
+                                shift = width // 4
+                                new_data = bytearray()
+                                
+                                for y in range(height):
+                                    row = indexed_data[y*width:(y+1) * width]
+                                    
+                                    row = row[-shift:] + row[:-shift]
+                                    new_data.extend(row)
+                                    
+                                indexed_data = new_data
+                                pixels=[]
+                                for idx in indexed_data:
+                                    r,g,b,a = pallete[idx]
+                                    pixels.extend((r,g,b,a))
+                                    
+                                if len(pixels) == height*width*4:
+                                    
+
+                                    texture = bpy.data.images.new(name="GHG_0x8080_black",width=width,height=height,alpha=True)
                                     texture.pixels.foreach_set(pixels)
                                     texture.update()
                                     texture.pack()
@@ -802,7 +947,52 @@ def GHG_mesh(f, filepath):
                                     print(len(pixels))
                     else:
                         if type5 == 3:
-                            if palleteOffset == 0x8080:
+                            if palleteOffset == 0x8008:
+                                numColors = 16
+                                pallete = []
+                                for _ in range(numColors):
+                                    r = unpack("B", f.read(1))[0]
+                                    g = unpack("B", f.read(1))[0]
+                                    b = unpack("B", f.read(1))[0]
+                                    a = unpack("B", f.read(1))[0]
+
+                                    pallete.append((
+                                        r/255.0,
+                                        g/255.0,
+                                        b/255.0,
+                                        a/127.0
+                                    ))
+                                f.seek(32,1)
+                                indexed_data = f.read((width*height)//2)
+
+                                pixels = []
+
+                                for  pair in indexed_data:
+                                    lo = pair & 0x0F
+                                    hi = pair >> 4
+
+                                    pixels.extend(pallete[lo])
+                                    pixels.extend(pallete[hi])
+
+                                
+                                image = bpy.data.images.new(
+                                    "GHG_0x8008",
+                                    width=width,
+                                    height=height,
+                                    alpha=True
+                                )
+
+                                stride = width * 4
+                                pixels = [
+                                    c
+                                    for y in reversed(range(height))
+                                    for c in pixels[y*stride:(y+1)*stride]
+                                ]
+
+                                image.pixels.foreach_set(pixels)
+                                image.update()
+                                image.pack()
+                            elif palleteOffset == 0x8080:
                                 numColors = 256
 
                                 parts = numColors // 32
@@ -830,7 +1020,7 @@ def GHG_mesh(f, filepath):
                                                 r,g,b,a = raw_pallete[idx]
                                                 pallete.append((r/255,g/255,b/255,a/127))
 
-                                indexed_data = f.read(width*height)
+                                indexed_data = f.read(height*width)
                                 shift = width // 4
                                 new_data = bytearray()
                                 
@@ -846,10 +1036,111 @@ def GHG_mesh(f, filepath):
                                     r,g,b,a = pallete[idx]
                                     pixels.extend((r,g,b,a))
                                     
-                                if len(pixels) == width*height*4:
+                                if len(pixels) == height*width*4:
                                     
 
-                                    texture = bpy.data.images.new(name="GHG_0x8080",width=height,height=width,alpha=True)
+                                    texture = bpy.data.images.new(name="GHG_0x8080",width=width,height=height,alpha=True)
+                                    texture.pixels.foreach_set(pixels)
+                                    texture.flip(use_flip_y=True)
+                                    texture.update()
+                                    texture.pack()
+                                    f.seek(32,1)
+                                else:
+                                    print(len(pixels))
+                        elif type5 == 2:
+                            if palleteOffset == 0x8008:
+                                numColors = 16
+                                pallete = []
+                                for _ in range(numColors):
+                                    r = unpack("B", f.read(1))[0]
+                                    g = unpack("B", f.read(1))[0]
+                                    b = unpack("B", f.read(1))[0]
+                                    a = unpack("B", f.read(1))[0]
+
+                                    pallete.append((
+                                        r/255.0*0,
+                                        g/255.0*0,
+                                        b/255.0*0,
+                                        a/127.0*0+1
+                                    ))
+                                f.seek(32,1)
+                                indexed_data = f.read((width*height)//2)
+
+                                pixels = []
+
+                                for  pair in indexed_data:
+                                    lo = pair & 0x0F
+                                    hi = pair >> 4
+
+                                    pixels.extend(pallete[lo])
+                                    pixels.extend(pallete[hi])
+
+                                
+                                image = bpy.data.images.new(
+                                    "GHG_0x8008_black",
+                                    width=width,
+                                    height=height,
+                                    alpha=True
+                                )
+
+                                stride = width * 4
+                                pixels = [
+                                    c
+                                    for y in reversed(range(height))
+                                    for c in pixels[y*stride:(y+1)*stride]
+                                ]
+
+                                image.pixels.foreach_set(pixels)
+                                image.update()
+                                image.pack()
+                            elif palleteOffset == 0x8080:
+                                numColors = 256
+
+                                parts = numColors // 32
+                                stripes = 2
+                                colors = 8
+                                blocks_ = 2
+
+                                raw_pallete = [
+                                    unpack("4B", f.read(4))
+                                    for _ in range(numColors)
+                                ]
+                                pallete = []
+
+                                for part in range(parts):
+                                    for block in range(blocks_):
+                                        for stripe in range(stripes):
+                                            for color in range(colors):
+                                                idx = (
+                                                    part * colors * stripes * blocks_
+                                                    + block * colors
+                                                    + stripe * stripes * colors
+                                                    + color
+                                                )
+
+                                                r,g,b,a = raw_pallete[idx]
+                                                pallete.append((r/255*0,g/255*0,b/255*0,1))
+
+                                indexed_data = f.read(height*width)
+                                shift = width // 4
+                                new_data = bytearray()
+                                
+                                for y in range(height):
+                                    row = indexed_data[y*width:(y+1) * width]
+                                    
+                                    row = row[-shift:] + row[:-shift]
+                                    new_data.extend(row)
+                                    
+                                indexed_data = new_data
+                                pixels=[]
+                                for idx in indexed_data:
+                                    r,g,b,a = pallete[idx]
+                                    pixels.extend((r,g,b,a))
+                                    
+                                if len(pixels) == height*width*4:
+                                    
+
+                                    texture = bpy.data.images.new(name="GHG_0x8080_black",width=width,height=height,alpha=True)
                                     texture.pixels.foreach_set(pixels)
                                     texture.update()
                                     texture.pack()
@@ -888,7 +1179,7 @@ def GHG_mesh(f, filepath):
                     flags3 = unpack("<I", f.read(4))[0]
                     zero11 = unpack("<I", f.read(4))[0]
                     palleteOffset = unpack("<H", f.read(2))[0]
-                    f.seek(size_1aa,1)
+                    f.seek(14,1)
                     if blender_image:
                         if type5 == 2:
                             if palleteOffset == 0x8100:
