@@ -832,7 +832,7 @@ def GHG_mesh(f, filepath):
                                                 )
 
                                                 r,g,b,a = raw_pallete[idx]
-                                                pallete.append((r/255,g/255,b/255,a/127))
+                                                pallete.append((r,g,b,a))
 
                                 f.seek(32,1)
                                 size1abc = unpack("<I", f.read(4))[0]
@@ -857,6 +857,30 @@ def GHG_mesh(f, filepath):
                                 
                                     
                                 if len(pixels) == height*width*4:
+
+                                    pil_image = Image.frombytes(
+                                        "P",
+                                        (width, height),
+                                        indexed_data
+                                    )
+
+                                    rgba_pallete = bytes(
+                                        c for rgba in pallete for c in rgba
+                                        )
+                                    pil_image.putpalette(
+                                        rgba_pallete,
+                                        rawmode="RGBA"
+                                        )
+
+                                    pil_image = pil_image.convert("RGBA")
+
+                                    pil_image = pil_image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+
+
+                                    pixels = [
+                                        c / (127 if i % 4 == 3 else 255)
+                                        for i, c in enumerate(pil_image.tobytes())
+                                    ]
                                     
 
                                     texture = bpy.data.images.new(name="GHG_0x8080",width=width,height=height,alpha=True)
