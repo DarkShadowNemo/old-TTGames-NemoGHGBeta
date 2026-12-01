@@ -793,7 +793,7 @@ def GHG_mesh(f, filepath):
                                 image.pack()
                             elif palleteOffset == 0x8080:
                                 numColors = 256
-
+                                centered=True
                                 parts = numColors // 32
                                 stripes = 2
                                 colors = 8
@@ -819,21 +819,27 @@ def GHG_mesh(f, filepath):
                                                 r,g,b,a = raw_pallete[idx]
                                                 pallete.append((r/255,g/255,b/255,a/127))
 
+                                f.seek(32,1)
+                                size1abc = unpack("<I", f.read(4))[0]
+                                size2abc = unpack("<I", f.read(4))[0]
+                                type1abc = unpack("<I", f.read(4))[0]
+                                type2abc = unpack("<I", f.read(4))[0]
+                                if type2abc != 0:
+                                    padsize1 = unpack("<I", f.read(4))[0]
+                                    f.seek(padsize1,1)
+                                    f.seek(96,1)
+                                elif type2abc == 0:
+                                    f.seek(96,1)
                                 indexed_data = f.read(height*width)
-                                shift = width // 4
-                                new_data = bytearray()
-                                
-                                for y in range(height):
-                                    row = indexed_data[y*width:(y+1) * width]
-                                    
-                                    row = row[-shift:] + row[:-shift]
-                                    new_data.extend(row)
-                                    
-                                indexed_data = new_data
+
                                 pixels=[]
                                 for idx in indexed_data:
                                     r,g,b,a = pallete[idx]
                                     pixels.extend((r,g,b,a))
+
+                                        
+
+                                
                                     
                                 if len(pixels) == height*width*4:
                                     
@@ -842,7 +848,6 @@ def GHG_mesh(f, filepath):
                                     texture.pixels.foreach_set(pixels)
                                     texture.update()
                                     texture.pack()
-                                    f.seek(32,1)
                                 else:
                                     print(len(pixels))
                         elif type5 == 2:
@@ -919,21 +924,23 @@ def GHG_mesh(f, filepath):
                                                 r,g,b,a = raw_pallete[idx]
                                                 pallete.append((r/255*0,g/255*0,b/255*0,1))
 
+                                f.seek(32,1)
+                                size1abc = unpack("<I", f.read(4))[0]
+                                size2abc = unpack("<I", f.read(4))[0]
+                                type1abc = unpack("<I", f.read(4))[0]
+                                type2abc = unpack("<I", f.read(4))[0]
+                                if type2abc != 0:
+                                    padsize1 = unpack("<I", f.read(4))[0]
+                                    f.seek(padsize1,1)
+                                    f.seek(96,1)
+                                elif type2abc == 0:
+                                    f.seek(96,1)
                                 indexed_data = f.read(height*width)
-                                shift = width // 4
-                                new_data = bytearray()
-                                
-                                for y in range(height):
-                                    row = indexed_data[y*width:(y+1) * width]
-                                    
-                                    row = row[-shift:] + row[:-shift]
-                                    new_data.extend(row)
-                                    
-                                indexed_data = new_data
+
                                 pixels=[]
                                 for idx in indexed_data:
                                     r,g,b,a = pallete[idx]
-                                    pixels.extend((r,g,b,a))
+                                    pixels.extend((r,g,b,a)
                                     
                                 if len(pixels) == height*width*4:
                                     
@@ -942,7 +949,6 @@ def GHG_mesh(f, filepath):
                                     texture.pixels.foreach_set(pixels)
                                     texture.update()
                                     texture.pack()
-                                    f.seek(32,1)
                                 else:
                                     print(len(pixels))
                     else:
@@ -1020,21 +1026,23 @@ def GHG_mesh(f, filepath):
                                                 r,g,b,a = raw_pallete[idx]
                                                 pallete.append((r/255,g/255,b/255,a/127))
 
+                                f.seek(32,1)
+                                size1abc = unpack("<I", f.read(4))[0]
+                                size2abc = unpack("<I", f.read(4))[0]
+                                type1abc = unpack("<I", f.read(4))[0]
+                                type2abc = unpack("<I", f.read(4))[0]
+                                if type2abc != 0:
+                                    padsize1 = unpack("<I", f.read(4))[0]
+                                    f.seek(padsize1,1)
+                                    f.seek(96,1)
+                                elif type2abc == 0:
+                                    f.seek(96,1)
                                 indexed_data = f.read(height*width)
-                                shift = width // 4
-                                new_data = bytearray()
-                                
-                                for y in range(height):
-                                    row = indexed_data[y*width:(y+1) * width]
-                                    
-                                    row = row[-shift:] + row[:-shift]
-                                    new_data.extend(row)
-                                    
-                                indexed_data = new_data
+
                                 pixels=[]
                                 for idx in indexed_data:
                                     r,g,b,a = pallete[idx]
-                                    pixels.extend((r,g,b,a))
+                                    pixels.extend((r,g,b,a)
                                     
                                 if len(pixels) == height*width*4:
                                     
@@ -1121,21 +1129,23 @@ def GHG_mesh(f, filepath):
                                                 r,g,b,a = raw_pallete[idx]
                                                 pallete.append((r/255*0,g/255*0,b/255*0,1))
 
+                                f.seek(32,1)
+                                size1abc = unpack("<I", f.read(4))[0]
+                                size2abc = unpack("<I", f.read(4))[0]
+                                type1abc = unpack("<I", f.read(4))[0]
+                                type2abc = unpack("<I", f.read(4))[0]
+                                if type2abc != 0:
+                                    padsize1 = unpack("<I", f.read(4))[0]
+                                    f.seek(padsize1,1)
+                                    f.seek(96,1)
+                                elif type2abc == 0:
+                                    f.seek(96,1)
                                 indexed_data = f.read(height*width)
-                                shift = width // 4
-                                new_data = bytearray()
-                                
-                                for y in range(height):
-                                    row = indexed_data[y*width:(y+1) * width]
-                                    
-                                    row = row[-shift:] + row[:-shift]
-                                    new_data.extend(row)
-                                    
-                                indexed_data = new_data
+
                                 pixels=[]
                                 for idx in indexed_data:
                                     r,g,b,a = pallete[idx]
-                                    pixels.extend((r,g,b,a))
+                                    pixels.extend((r,g,b,a)
                                     
                                 if len(pixels) == height*width*4:
                                     
