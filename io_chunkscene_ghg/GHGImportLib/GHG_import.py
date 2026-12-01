@@ -101,8 +101,13 @@ def fetch_cstr(f: 'filelike') -> bytearray:
 
 def GHG_mesh(f, filepath):
 
+    PoseBoneMatrix=[]
+
+    ObjectBoneMatrix=[]
+
     skininfos={}
 
+    matsizelists=[]
     imgsizelists=[]
     weightvertex3a=[]
     weights3a=[]
@@ -762,6 +767,16 @@ def GHG_mesh(f, filepath):
                                         a/127.0
                                     ))
                                 f.seek(32,1)
+                                size1abcA = unpack("<I", f.read(4))[0]
+                                size2abcA = unpack("<I", f.read(4))[0]
+                                type1abcA = unpack("<I", f.read(4))[0]
+                                type2abcA = unpack("<I", f.read(4))[0]
+                                if type2abcA != 0:
+                                    padsize1A = unpack("<I", f.read(4))[0]
+                                    f.seek(padsize1A,1)
+                                    f.seek(96,1)
+                                elif type2abcA == 0:
+                                    f.seek(96,1)
                                 indexed_data = f.read((width*height)//2)
 
                                 pixels = []
@@ -867,6 +882,16 @@ def GHG_mesh(f, filepath):
                                         a/127.0*0+1
                                     ))
                                 f.seek(32,1)
+                                size1abc = unpack("<I", f.read(4))[0]
+                                size2abc = unpack("<I", f.read(4))[0]
+                                type1abc = unpack("<I", f.read(4))[0]
+                                type2abc = unpack("<I", f.read(4))[0]
+                                if type2abc != 0:
+                                    padsize1 = unpack("<I", f.read(4))[0]
+                                    f.seek(padsize1,1)
+                                    f.seek(96,1)
+                                elif type2abc == 0:
+                                    f.seek(96,1)
                                 indexed_data = f.read((width*height)//2)
 
                                 pixels = []
@@ -940,7 +965,7 @@ def GHG_mesh(f, filepath):
                                 pixels=[]
                                 for idx in indexed_data:
                                     r,g,b,a = pallete[idx]
-                                    pixels.extend((r,g,b,a)
+                                    pixels.extend((r,g,b,a))
                                     
                                 if len(pixels) == height*width*4:
                                     
@@ -969,6 +994,16 @@ def GHG_mesh(f, filepath):
                                         a/127.0
                                     ))
                                 f.seek(32,1)
+                                size1abc = unpack("<I", f.read(4))[0]
+                                size2abc = unpack("<I", f.read(4))[0]
+                                type1abc = unpack("<I", f.read(4))[0]
+                                type2abc = unpack("<I", f.read(4))[0]
+                                if type2abc != 0:
+                                    padsize1 = unpack("<I", f.read(4))[0]
+                                    f.seek(padsize1,1)
+                                    f.seek(96,1)
+                                elif type2abc == 0:
+                                    f.seek(96,1)
                                 indexed_data = f.read((width*height)//2)
 
                                 pixels = []
@@ -1042,7 +1077,7 @@ def GHG_mesh(f, filepath):
                                 pixels=[]
                                 for idx in indexed_data:
                                     r,g,b,a = pallete[idx]
-                                    pixels.extend((r,g,b,a)
+                                    pixels.extend((r,g,b,a))
                                     
                                 if len(pixels) == height*width*4:
                                     
@@ -1052,7 +1087,6 @@ def GHG_mesh(f, filepath):
                                     texture.flip(use_flip_y=True)
                                     texture.update()
                                     texture.pack()
-                                    f.seek(32,1)
                                 else:
                                     print(len(pixels))
                         elif type5 == 2:
@@ -1072,6 +1106,16 @@ def GHG_mesh(f, filepath):
                                         a/127.0*0+1
                                     ))
                                 f.seek(32,1)
+                                size1abc = unpack("<I", f.read(4))[0]
+                                size2abc = unpack("<I", f.read(4))[0]
+                                type1abc = unpack("<I", f.read(4))[0]
+                                type2abc = unpack("<I", f.read(4))[0]
+                                if type2abc != 0:
+                                    padsize1 = unpack("<I", f.read(4))[0]
+                                    f.seek(padsize1,1)
+                                    f.seek(96,1)
+                                elif type2abc == 0:
+                                    f.seek(96,1)
                                 indexed_data = f.read((width*height)//2)
 
                                 pixels = []
@@ -1145,7 +1189,7 @@ def GHG_mesh(f, filepath):
                                 pixels=[]
                                 for idx in indexed_data:
                                     r,g,b,a = pallete[idx]
-                                    pixels.extend((r,g,b,a)
+                                    pixels.extend((r,g,b,a))
                                     
                                 if len(pixels) == height*width*4:
                                     
@@ -1154,7 +1198,6 @@ def GHG_mesh(f, filepath):
                                     texture.pixels.foreach_set(pixels)
                                     texture.update()
                                     texture.pack()
-                                    f.seek(32,1)
                                 else:
                                     print(len(pixels))
                 elif type4 != 0:
@@ -2380,6 +2423,68 @@ def GHG_mesh(f, filepath):
                                             b = unpack("B", f.read(1))[0]/255
                                             drawPixel(y,x,r,g,b)
                                     f.seek(80,1)
+
+            f.seek(0)
+            f.seek(MaterialEntrySize1,0)
+            for i in range(MaterialCount):
+                MaterialEntrySizeList1 = unpack("<I", f.read(4))[0]
+                matsizelists.append([MaterialEntrySizeList1])
+            for i, matL in enumerate(matsizelists):
+                f.seek(matL[0],0)
+                f.seek(288,1)
+                matFlg = unpack("<I", f.read(4))[0]
+                RNDRSTREAMrs = unpack("<I", f.read(4))[0]
+                f.seek(28,1)
+                AnimatedRed = unpack("<I", f.read(4))[0]
+                AnimatedGreen = unpack("<I", f.read(4))[0]
+                AnimatedBlue = unpack("<I", f.read(4))[0]
+                f.seek(4,1)
+                matFlg2 = unpack("<I", f.read(4))[0]
+                f.seek(4,1)
+                VARIPTR = unpack("<I", f.read(4))[0]
+                snext = unpack("<I", f.read(4))[0]
+                slast = unpack("<I", f.read(4))[0]
+                next1 = unpack("<I", f.read(4))[0]
+                attrib = unpack("<f", f.read(4))[0]
+                matFlg3 = unpack("<I", f.read(4))[0]
+                ambientR = unpack("<f", f.read(4))[0]
+                ambientG = unpack("<f", f.read(4))[0]
+                ambientB = unpack("<f", f.read(4))[0]
+                diffuseR = unpack("<f", f.read(4))[0]
+                diffuseG = unpack("<f", f.read(4))[0]
+                diffuseB = unpack("<f", f.read(4))[0]
+                fx1 = unpack("<f", f.read(4))[0]
+                fx2 = unpack("<f", f.read(4))[0]
+                fx3 = unpack("<f", f.read(4))[0]
+                fx4 = unpack("<f", f.read(4))[0]
+                power = unpack("<f", f.read(4))[0]
+                allpha = unpack("<f", f.read(4))[0]
+                tid = unpack("<I", f.read(4))[0]
+                mid = unpack("<I", f.read(4))[0]
+                k = unpack("<H", f.read(2))[0]
+                L = unpack("B", f.read(1))[0]
+                uvanmmode = unpack("B", f.read(1))[0]
+                du = unpack("<f", f.read(4))[0]
+                dv = unpack("<f", f.read(4))[0]
+                su = unpack("<f", f.read(4))[0]
+                sv = unpack("<f", f.read(4))[0]
+                multi_next = unpack("<I", f.read(4))[0]
+                contt = unpack("B", f.read(1))[0]
+                fxid = unpack("B", f.read(1))[0]
+                specialid = unpack("B", f.read(1))[0]
+                pad01 = unpack("B", f.read(1))[0]
+                pad02 = unpack("B", f.read(1))[0]
+                pad03 = unpack("B", f.read(1))[0]
+                pad04 = unpack("B", f.read(1))[0]
+                pad05 = unpack("B", f.read(1))[0]
+                pad06 = unpack("B", f.read(1))[0]
+                pad07 = unpack("B", f.read(1))[0]
+                pad08 = unpack("B", f.read(1))[0]
+                pad09 = unpack("B", f.read(1))[0]
+                diffusesR.append(min(diffuseR,1))
+                diffusesG.append(min(diffuseG,1))
+                diffusesB.append(min(diffuseB,1))
+                diffusesA.append(min(allpha,1))
                         
             f.seek(NamedtableEntrySize1,0)
             ntbl_buffer = bio(f.read(NamedtableEntrySize1))
@@ -2391,22 +2496,19 @@ def GHG_mesh(f, filepath):
             f.seek(0)
             f.seek(RotSclBoneEntrySize1,0)
             for i in range(BoneCount):
-                mrscl1 = unpack("<f", f.read(4))[0]
-                mrscl2 = unpack("<f", f.read(4))[0]
-                mrscl3 = unpack("<f", f.read(4))[0]
-                mrscl4 = unpack("<f", f.read(4))[0]
-                mrscl5 = unpack("<f", f.read(4))[0]
-                mrscl6 = unpack("<f", f.read(4))[0]
-                mrscl7 = unpack("<f", f.read(4))[0]
-                mrscl8 = unpack("<f", f.read(4))[0]
-                mrscl9 = unpack("<f", f.read(4))[0]
-                mrsc20 = unpack("<f", f.read(4))[0]
-                mrsc21 = unpack("<f", f.read(4))[0]
-                mrsc22 = unpack("<f", f.read(4))[0]
+                m = unpack("<12f", f.read(48))
+                matrix = mathutils.Matrix((
+                    (m[0], m[1], m[2], m[3]),
+                    (m[4], m[5], m[6], m[7]),
+                    (m[8], m[9], m[10], m[11]),
+                    (0.0,0.0,0.0,1.0)))
+                    
                 f.seek(16,1)
+                    
                 bdiv4_v00 = unpack("<f", f.read(4))[0]
                 bdiv4_v04 = unpack("<f", f.read(4))[0]
                 bdiv4_v08 = unpack("<f", f.read(4))[0]
+                matrix.translation = (bdiv4_v00,bdiv4_v04,bdiv4_v08)
                 f.seek(4,1)
                 bone_parent,=unpack("b", f.read(1))
                 bone_parentlist.append(bone_parent)
@@ -2417,6 +2519,11 @@ def GHG_mesh(f, filepath):
                     ntbl_buffer.seek(name_offset-1)
                 except:
                     ValueError
+
+                if i == 0:
+                    ObjectBoneMatrix.append(None)
+                    continue
+                ObjectBoneMatrix.append(matrix)
             f.seek(0)
             f.seek(PosBoneEntrySize1,0)
             for i in range(BoneCount):
@@ -2460,10 +2567,30 @@ def GHG_mesh(f, filepath):
                 bone.length = -0.03
                 
                 bone.transform(matrix)
+
+                if i == 0:
+                    PoseBoneMatrix.append(None)
+                    continue
+
+                posemat = matrix.to_4x4()
+
+                posemat.translation = mathutils.Vector((
+                    posx, posy, posz))
+                PoseBoneMatrix.append(posemat)
             for bone_id, bone_parent in enumerate(bone_parentlist):
                 if bone_parent < 0: continue # root bone is set to -1
                 skel.edit_bones[bone_id].parent = skel.edit_bones[bone_parent]
             bpy.ops.object.mode_set(mode = 'OBJECT')
+
+            FinalBoneMatrix = [None] * BoneCount
+
+            for i in range(1, BoneCount):
+                objmat = ObjectBoneMatrix[i].copy()
+                posemat = PoseBoneMatrix[i].copy()
+
+                FinalBoneMatrix[i] = objmat @ posemat
+
+                
             f.seek(0)
             Chunks = f.read()
             f.seek(0)
@@ -3114,6 +3241,248 @@ def GHG_mesh(f, filepath):
             bpy.data.materials["ghg default"].node_tree.nodes["Principled BSDF"].inputs[12].default_value = 0
             bpy.data.materials["ghg default"].node_tree.nodes["Principled BSDF"].inputs[0].default_value = (diffusesR[0], diffusesG[0], diffusesB[0], diffusesA[0])
             mat1.blend_method = 'HASHED'
+
+        elif MaterialCount != 0:
+            obj_a2 = bpy.data.objects[os.path.basename(os.path.splitext(filepath)[0])]
+            bpy.context.view_layer.objects.active = obj_a2
+            bpy.ops.object.select_all(action='SELECT')
+            mat1 = bpy.data.materials.new(name="ghg default")
+            obj_a2.data.materials.append(mat1)
+            mat1.use_nodes = True
+            bpy.context.object.active_material_index = 0
+            bpy.data.materials["ghg default"].node_tree.nodes["Principled BSDF"].inputs[2].default_value = 1
+            bpy.data.materials["ghg default"].node_tree.nodes["Principled BSDF"].inputs[12].default_value = 0
+            bpy.data.materials["ghg default"].node_tree.nodes["Principled BSDF"].inputs[0].default_value = (diffusesR[0], diffusesG[0], diffusesB[0], diffusesA[0])
+            mat1.blend_method = 'HASHED'
+
+    elif TextureCount != 0:
+        if MaterialCount == 0:
+            pass
+        elif MaterialCount == 1:
+            if bpy.ops.object.mode_set.poll():
+                bpy.ops.object.mode_set(mode='OBJECT')
+
+            for obj in bpy.data.objects:
+                obj.select_set(obj.type == 'MESH')
+
+            bpy.context.view_layer.objects.active = bpy.context.selected_objects[0]
+            
+            bpy.ops.object.join()
+
+            try:
+                material = bpy.data.materials['Material']
+                material1 = bpy.data.materials['Dots Stroke']
+                bpy.data.materials.remove(material)
+                bpy.data.materials.remove(material1)
+            except:
+                KeyError
+
+            mat1 = bpy.data.materials.new(name="default")
+            mat2 = bpy.data.materials.new(name="ghg materials")
+
+            bpy.context.selected_objects[0].data.materials.append(mat1)
+            bpy.context.selected_objects[0].data.materials.append(mat2)
+            mat2.use_nodes = True
+
+            bpy.context.object.active_material_index = 1
+
+
+
+            nodes2 = mat2.node_tree.nodes
+            links2 = mat2.node_tree.links
+
+            mat2.node_tree.nodes.clear()
+
+            bsdf_node = nodes2.new(type="ShaderNodeBsdfPrincipled")
+
+            mix_node = nodes2.new(type='ShaderNodeMix')
+
+            vcol_node = nodes2.new(type='ShaderNodeVertexColor')
+
+            output_mat_node = nodes2.new(type="ShaderNodeOutputMaterial")
+
+            img_node = nodes2.new(type="ShaderNodeTexImage")
+            mapping_node = nodes2.new(type="ShaderNodeMapping")
+            coord_node = nodes2.new(type="ShaderNodeTexCoord")
+
+            bpy.data.materials["ghg materials"].node_tree.nodes["Principled BSDF"].inputs[2].default_value = 1
+            bpy.data.materials["ghg materials"].node_tree.nodes["Principled BSDF"].inputs[12].default_value = 0
+            bpy.data.materials["ghg materials"].node_tree.nodes["Mix"].data_type = "RGBA"
+            bpy.data.materials["ghg materials"].node_tree.nodes["Mix"].blend_type = "MULTIPLY"
+            bpy.data.materials["ghg materials"].node_tree.nodes["Mix"].inputs[0].default_value = 1
+            bpy.data.materials["ghg materials"].node_tree.nodes["Mix"].clamp_factor = True
+            bpy.data.materials["ghg materials"].node_tree.nodes["Color Attribute"].layer_name = "GHG_VC_strip"
+
+            bpy.data.materials["ghg materials"].node_tree.nodes["Mapping"].vector_type = 'TEXTURE'
+            bpy.data.materials["ghg materials"].node_tree.nodes["Mapping"].inputs[1].default_value[0] = 0
+            bpy.data.materials["ghg materials"].node_tree.nodes["Mapping"].inputs[1].default_value[1] = 0
+            bpy.data.materials["ghg materials"].node_tree.nodes["Mapping"].inputs[1].default_value[2] = 0
+            bpy.data.materials["ghg materials"].node_tree.nodes["Mapping"].inputs[2].default_value[0] = 0
+            bpy.data.materials["ghg materials"].node_tree.nodes["Mapping"].inputs[2].default_value[1] = 0
+            bpy.data.materials["ghg materials"].node_tree.nodes["Mapping"].inputs[2].default_value[2] = 0
+            bpy.data.materials["ghg materials"].node_tree.nodes["Mapping"].inputs[3].default_value[0] = 1
+            bpy.data.materials["ghg materials"].node_tree.nodes["Mapping"].inputs[3].default_value[1] = 1
+            bpy.data.materials["ghg materials"].node_tree.nodes["Mapping"].inputs[3].default_value[2] = 1
+
+
+
+            links2.new(coord_node.outputs["UV"],mapping_node.inputs["Vector"])
+            links2.new(mapping_node.outputs["Vector"],img_node.inputs["Vector"])
+            links2.new(mix_node.outputs["Result"],bsdf_node.inputs["Base Color"])
+            links2.new(bsdf_node.outputs["BSDF"], output_mat_node.inputs["Surface"])
+            links2.new(vcol_node.outputs["Color"], mix_node.inputs["A"])
+            links2.new(img_node.outputs["Color"], mix_node.inputs["B"])
+            links2.new(vcol_node.outputs["Alpha"], bsdf_node.inputs["Alpha"])
+
+            img_node.image = bpy.data.images[0]
+
+            mat2.blend_method="HASHED"
+
+            matiidx1=0
+
+            if bpy.context.active_object is not None:
+                obj = bpy.context.active_object
+                if obj.data and hasattr(obj.data, "ghg materials"):
+                    if mat2.name not in obj.data.materials:
+                        obj.data.materials.append(mat2)
+                    else:
+                        obj.data.materials[0] = mat2
+
+            try:
+                material = bpy.data.materials['default.001']
+                material1 = bpy.data.materials['ghg materials.001']
+                bpy.data.materials.remove(material)
+                bpy.data.materials.remove(material1)
+                bpy.ops.object.material_slot_remove_unused()
+            except:
+                KeyError
+                
+            bpy.ops.object.editmode_toggle()
+            bpy.ops.object.material_slot_assign()
+            bpy.ops.object.editmode_toggle()
+            
+            bpy.context.scene.name = os.path.basename(os.path.splitext(filepath)[0])
+            bpy.ops.object.select_all(action='SELECT')
+            bpy.ops.object.join()
+            bpy.ops.object.shade_smooth()
+            bpy.ops.object.editmode_toggle()
+            bpy.ops.mesh.remove_doubles()
+            bpy.ops.mesh.normals_make_consistent(inside=False)
+            bpy.ops.object.editmode_toggle()
+            
+        elif MaterialCount != 0:
+            if bpy.ops.object.mode_set.poll():
+                bpy.ops.object.mode_set(mode='OBJECT')
+
+            for obj in bpy.data.objects:
+                obj.select_set(obj.type == 'MESH')
+
+            bpy.context.view_layer.objects.active = bpy.context.selected_objects[0]
+            
+            bpy.ops.object.join()
+
+            try:
+                material = bpy.data.materials['Material']
+                material1 = bpy.data.materials['Dots Stroke']
+                bpy.data.materials.remove(material)
+                bpy.data.materials.remove(material1)
+            except:
+                KeyError
+
+            mat1 = bpy.data.materials.new(name="default")
+            mat2 = bpy.data.materials.new(name="ghg materials")
+
+            bpy.context.selected_objects[0].data.materials.append(mat1)
+            bpy.context.selected_objects[0].data.materials.append(mat2)
+            mat2.use_nodes = True
+
+            bpy.context.object.active_material_index = 1
+
+
+
+            nodes2 = mat2.node_tree.nodes
+            links2 = mat2.node_tree.links
+
+            mat2.node_tree.nodes.clear()
+
+            bsdf_node = nodes2.new(type="ShaderNodeBsdfPrincipled")
+
+            mix_node = nodes2.new(type='ShaderNodeMix')
+
+            vcol_node = nodes2.new(type='ShaderNodeVertexColor')
+
+            output_mat_node = nodes2.new(type="ShaderNodeOutputMaterial")
+
+            img_node = nodes2.new(type="ShaderNodeTexImage")
+            mapping_node = nodes2.new(type="ShaderNodeMapping")
+            coord_node = nodes2.new(type="ShaderNodeTexCoord")
+
+            bpy.data.materials["ghg materials"].node_tree.nodes["Principled BSDF"].inputs[2].default_value = 1
+            bpy.data.materials["ghg materials"].node_tree.nodes["Principled BSDF"].inputs[12].default_value = 0
+            bpy.data.materials["ghg materials"].node_tree.nodes["Mix"].data_type = "RGBA"
+            bpy.data.materials["ghg materials"].node_tree.nodes["Mix"].blend_type = "MULTIPLY"
+            bpy.data.materials["ghg materials"].node_tree.nodes["Mix"].inputs[0].default_value = 1
+            bpy.data.materials["ghg materials"].node_tree.nodes["Mix"].clamp_factor = True
+            bpy.data.materials["ghg materials"].node_tree.nodes["Color Attribute"].layer_name = "GHG_VC_strip"
+
+            bpy.data.materials["ghg materials"].node_tree.nodes["Mapping"].vector_type = 'TEXTURE'
+            bpy.data.materials["ghg materials"].node_tree.nodes["Mapping"].inputs[1].default_value[0] = 0
+            bpy.data.materials["ghg materials"].node_tree.nodes["Mapping"].inputs[1].default_value[1] = 0
+            bpy.data.materials["ghg materials"].node_tree.nodes["Mapping"].inputs[1].default_value[2] = 0
+            bpy.data.materials["ghg materials"].node_tree.nodes["Mapping"].inputs[2].default_value[0] = 0
+            bpy.data.materials["ghg materials"].node_tree.nodes["Mapping"].inputs[2].default_value[1] = 0
+            bpy.data.materials["ghg materials"].node_tree.nodes["Mapping"].inputs[2].default_value[2] = 0
+            bpy.data.materials["ghg materials"].node_tree.nodes["Mapping"].inputs[3].default_value[0] = 1
+            bpy.data.materials["ghg materials"].node_tree.nodes["Mapping"].inputs[3].default_value[1] = 1
+            bpy.data.materials["ghg materials"].node_tree.nodes["Mapping"].inputs[3].default_value[2] = 1
+
+
+
+            links2.new(coord_node.outputs["UV"],mapping_node.inputs["Vector"])
+            links2.new(mapping_node.outputs["Vector"],img_node.inputs["Vector"])
+            links2.new(mix_node.outputs["Result"],bsdf_node.inputs["Base Color"])
+            links2.new(bsdf_node.outputs["BSDF"], output_mat_node.inputs["Surface"])
+            links2.new(vcol_node.outputs["Color"], mix_node.inputs["A"])
+            links2.new(img_node.outputs["Color"], mix_node.inputs["B"])
+            links2.new(vcol_node.outputs["Alpha"], bsdf_node.inputs["Alpha"])
+
+            img_node.image = bpy.data.images[0]
+
+            mat2.blend_method="HASHED"
+
+            matiidx1=0
+
+            if bpy.context.active_object is not None:
+                obj = bpy.context.active_object
+                if obj.data and hasattr(obj.data, "ghg materials"):
+                    if mat2.name not in obj.data.materials:
+                        obj.data.materials.append(mat2)
+                    else:
+                        obj.data.materials[0] = mat2
+
+            try:
+                material = bpy.data.materials['default.001']
+                material1 = bpy.data.materials['ghg materials.001']
+                bpy.data.materials.remove(material)
+                bpy.data.materials.remove(material1)
+                bpy.ops.object.material_slot_remove_unused()
+            except:
+                KeyError
+                
+            bpy.ops.object.editmode_toggle()
+            bpy.ops.object.material_slot_assign()
+            bpy.ops.object.editmode_toggle()
+            
+            bpy.context.scene.name = os.path.basename(os.path.splitext(filepath)[0])
+            bpy.ops.object.select_all(action='SELECT')
+            bpy.ops.object.join()
+            bpy.ops.object.shade_smooth()
+            bpy.ops.object.editmode_toggle()
+            bpy.ops.mesh.remove_doubles()
+            bpy.ops.mesh.normals_make_consistent(inside=False)
+            bpy.ops.object.editmode_toggle()
+            
+            
             
 
 
