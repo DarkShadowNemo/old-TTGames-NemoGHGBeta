@@ -3398,60 +3398,36 @@ def GHG_mesh(f, filepath):
             for bone in arma.data.bones:
                 vtxgrpsa[bone.name] = objects3a.vertex_groups.new(name = bone.name)
 
-            if bone_parentlist[0] != -1:
-                pass
-
-            elif bone_parentlist[1] == 0:
-                for vert_i in range(len(mesh3a.vertices)):
-                    objects3a.vertex_groups[1].add([vert_i], 1.0, "REPLACE")
-
-            radius = 0.5
-
-            bones = [bone for bone in arma.data.bones
-                     if bone.parent is not None
-            ]
-
-            matrix = arma.matrix_world.inverted() @ objects3a.matrix_world
-
             for vtx in objects3a.data.vertices:
-                co = matrix @ vtx.co
-                influences = {}
+                weights = []
+                for i in range(1, BoneCount):
+                    bone = skel.bones[bone_indices[i]]
 
-                for bone in bones:
+                    x = vtx.co.x - bone.head_local.x
+                    y = vtx.co.y - bone.head_local.y
+                    z = vtx.co.z - bone.head_local.z
 
-                    distance = (co - bone.head_local).length
+                    distance = (x*x + y*y + z*z)**0.5
 
-                    if distance < radius:
-                        name = bone.parent.name
-                        weight = 1.0 - (distance / radius)
+                    weights.append((i, distance))
 
-                        influences[name] = (
-                            influences.get(name, 0.0) + weight
-                        )
+                weights.sort(key=lambda a: a[1])
+                weights = weights[:3]
 
-                total = sum(influences.values())
+                weights = [(i, 1.0 / max(d, 0.000001)**2)
+                           for i, d in weights]
 
-                if total > 0:
-                    for name, weight in influences.items():
-                        group = objects3a.vertex_groups.get(name)
+                total = sum(w for i, w in weights)
 
-                        if group is not None:
-                            group.add([vtx.index], weight / total, "REPLACE")
+                for i, w in weights:
+                    name = bone_indices[i]
 
-            """mesh_obj = bpy.data.objects[os.path.basename(os.path.splitext(filepath)[0])]
-            armature_obj = bpy.data.objects["GHG Armature"]
+                    group = objects3a.vertex_groups.get(name)
 
-            for group in list(mesh_obj.vertex_groups):
-                mesh_obj.vertex_groups.remove(group)
+                    if group is None:
+                        group = objects3a.vertex_groups.new(name=name)
 
-            bpy.ops.object.select_all(action="DESELECT")
-
-            mesh_obj.select_set(True)
-            armature_obj.select_set(True)
-
-            bpy.context.view_layer.objects.active = armature_obj
-
-            bpy.ops.object.parent_set(type="ARMATURE_AUTO")"""
+                    group.add([vtx.index], w/ total, "REPLACE")
 
         
     elif TextureCount == 0:
