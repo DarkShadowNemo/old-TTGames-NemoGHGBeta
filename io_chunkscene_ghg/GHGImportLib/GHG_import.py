@@ -101,7 +101,9 @@ def fetch_cstr(f: 'filelike') -> bytearray:
 
 def GHG_mesh(f, filepath):
 
-    bone_pallete = {}
+    matrixPose=[]
+
+    bonepallette =[]
 
     skin_portions={}
     vertex_offset=0
@@ -192,7 +194,7 @@ def GHG_mesh(f, filepath):
     fb1_a=-2
     fc1_a=-1
 
-    skininfos={}
+    skininfo=[]
 
     idx1a=0
 
@@ -2524,6 +2526,14 @@ def GHG_mesh(f, filepath):
                 bone_name = fetch_cstr(ntbl_buffer).decode('ascii')
                 bone_names.append(bone_name)
 
+                matrix = matrix.to_4x4()
+
+                matrix[0][3]
+                matrix[1][3]
+                matrix[2][3]
+
+                matrixPose.append(matrix.copy())
+
                 bone = skel.edit_bones.new(bone_name)
 
                 bone_indices[i] = bone.name
@@ -3007,14 +3017,20 @@ def GHG_mesh(f, filepath):
                         weightflag = unpack("B", f.read(1))[0]
                         if weightflag == 0x6E:
                             for i in range(weightcount):
-                                w1, w2, w3, w4  = unpack("4B", f.read(4))
-                                portion_weights.append((w1/255.0,w2/255.0,w3/255.0, w4))
-                            skin_portions[vertex_offset] = {"weights": portion_weights,
-                                                            "bones": None
+                                w1 = unpack("B", f.read(1))[0]
+                                w2 = unpack("B", f.read(1))[0]
+                                w3 = unpack("B", f.read(1))[0]
+                                null = unpack("B", f.read(1))[0]*0
 
-                            }
-
-                            vertex_offset+=len(portion_weights)
+                                w1/=255
+                                w2/=255
+                                w3/=255
+                                    
+                                    
+                                    
+                                
+                                    
+                                weights3a.append([w1,w2,w3])
 
                                 
                                      
@@ -3067,7 +3083,62 @@ def GHG_mesh(f, filepath):
                             faces3a.append((a, b, c))
                             faces3a.append((a, c, b))
             f.seek(0)
-                    
+
+            Chunkssss = f.read()
+
+            f.seek(0)
+
+            boneindexx=1
+
+            boneidds = []
+
+            while f.tell() < len(Chunkssss):
+                Chunk_ssss = f.read(4)
+                if Chunk_ssss == b"\x00\x00\x07\x10":
+                    paddd01 = unpack("<I", f.read(4))[0]
+                    if paddd01 == 0:
+                        f.seek(8,1)
+                        offffset1 = unpack("<I", f.read(4))[0]
+                        if offffset1 == 805830660:
+                            
+                            boneid1 = unpack("<I", f.read(4))[0]//64
+                            f.seek(8,1)
+                            offffset2 = unpack("<I", f.read(4))[0]
+                            if offffset2 == 805830660:
+                                boneid2 = unpack("<I", f.read(4))[0]//64
+                                f.seek(8,1)
+                                offffset3 = unpack("<I", f.read(4))[0]
+                                if offffset3 == 805830660:
+                                    boneid3 = unpack("<I", f.read(4))[0]//64
+                                    f.seek(8,1)
+                                    offffset4 = unpack("<I", f.read(4))[0]
+                                    if offffset4 == 805830660:
+                                        boneid4 = unpack("<I", f.read(4))[0]//64
+                                        f.seek(8,1)
+                                        offffset5 = unpack("<I", f.read(4))[0]
+                                        if offffset5 == 805830660:
+                                            boneid5 = unpack("<I", f.read(4))[0]//64
+                                            f.seek(8,1)
+                                            offffset6 = unpack("<I", f.read(4))[0]
+                                            if offffset6 == 805830660:
+                                                boneid6 = unpack("<I", f.read(4))[0]//64
+                                                f.seek(8,1)
+                                                offffset7 = unpack("<I", f.read(4))[0]
+                                                if offffset7 == 805830660:
+                                                    boneid7 = unpack("<I", f.read(4))[0]//64
+                                                    f.seek(8,1)
+                                                elif offffset7 != 805830660:
+                                                    bonepallette.append((boneid4,boneid5,boneid6))
+                                            elif offffset5 != 805830660:
+                                                bonepallette.append((boneid3,boneid4,boneid5))
+                                        elif offffset4 != 805830660:
+                                            bonepallette.append((boneid2,boneid3,boneid4))
+                                    elif offffset3 != 805830660:
+                                        bonepallette.append((boneid1,boneid2,boneid3))
+                                elif offffset2 != 805830660:
+                                    bonepallette.append((boneid1,boneid2,boneid2))
+                            elif offffset2 != 805830660:
+                                    bonepallette.append((boneid1,boneid1,boneid1))
 
                                     
                                                 
@@ -3395,10 +3466,78 @@ def GHG_mesh(f, filepath):
             arma.show_in_front = True
             
             vtxgrpsa = {}
-            for bone in arma.data.bones:
-                vtxgrpsa[bone.name] = objects3a.vertex_groups.new(name = bone.name)
+            bonenames=[]
 
-            for vtx in objects3a.data.vertices:
+            combined = {}
+            for bone in arma.data.bones:
+                bonenames.append(bone.name)
+
+                group = objects3a.vertex_groups.get(bone.name)
+
+                if group is None:
+                    group = objects3a.vertex_groups.new(name=bone.name)
+
+                vtxgrpsa[bone.name] = group
+
+            """for vertex_id in range(min(len(weights3a), len(bonepallette), len(objects3a.data.vertices))):
+                boneids = bonepallette[vertex_id]
+                weights = weights3a[vertex_id]
+
+                total = sum(weights)
+
+                if total > 0:
+                    for boneid, weight in zip(boneids, weights):
+                        boneid = int(boneid)
+                        weight = weight
+
+                        skininfo.append((vertex_id, boneid, weight))"""
+
+            """for vtx in objects3a.data.vertices:
+                weights=[]
+                for i, bone in enumerate(arma.data.bones[1:BoneCount], 1):
+                    pos = ( objects3a.matrix_world.inverted()
+                            @ arma.matrix_world
+                            @ bone.head_local
+                    )
+
+                    distance = (vtx.co-pos).length
+
+                    weights.append((bone.name, distance))
+
+                weights.sort(key=lambda a: a[1])
+
+                weights = weights[:3]
+                weights = [(i, 1.0 / max(d, 0.000001)**2)
+                for i, d in weights
+                ]
+
+                total = sum(w for i, w in weights)
+
+                if total > 0:
+                    for boneid, weight in weights:
+                        skininfo.append((vtx.index, boneid, weight/total))
+                
+
+
+            for vertex_id, bonename, weight in skininfo:
+                objects3a.vertex_groups[bonename].add([vertex_id], weight, "REPLACE")"""
+
+            for vertex_id in range(min(len(weights3a), len(bonepallette))):
+                for boneid, weight in zip(bonepallette[vertex_id], weights3a[vertex_id]):
+                    skininfo.append((vertex_id, boneid, weight))
+
+            for vertex_id, boneid, weight in skininfo:
+
+                boneid = int(boneid)
+                if 0 <= vertex_id < len(objects3a.data.vertices):
+                    if 0 <= boneid < len(bonenames):
+
+                        bonename = bonenames[int(boneid)]
+                        objects3a.vertex_groups[bonename].add([vertex_id], weight, "REPLACE")
+                        
+                        print(vertex_id, bonename, weight)
+
+            """for vtx in objects3a.data.vertices:
                 weights = []
                 for i in range(1, BoneCount):
                     bone = skel.bones[bone_indices[i]]
@@ -3427,7 +3566,7 @@ def GHG_mesh(f, filepath):
                     if group is None:
                         group = objects3a.vertex_groups.new(name=name)
 
-                    group.add([vtx.index], w/ total, "REPLACE")
+                    group.add([vtx.index], w/ total, "REPLACE")"""
 
         
     elif TextureCount == 0:
@@ -4030,8 +4169,3 @@ def GHG_mesh(f, filepath):
             bpy.ops.mesh.remove_doubles()
             bpy.ops.mesh.normals_make_consistent(inside=False)
             bpy.ops.object.editmode_toggle()
-            
-            
-            
-
-
