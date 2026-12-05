@@ -3127,6 +3127,43 @@ def GHG_mesh(f, filepath):
                                                 if offffset7 == 805830660:
                                                     boneid7 = unpack("<I", f.read(4))[0]//64
                                                     f.seek(8,1)
+                                                    offffset8 = unpack("<I", f.read(4))[0]
+                                                    if offffset8 == 805830660:
+                                                        boneid8 = unpack("<I", f.read(4))[0]//64
+                                                        f.seek(8,1)
+                                                        offffset9 = unpack("<I", f.read(4))[0]
+                                                        if offffset9 == 805830660:
+                                                            boneid9 = unpack("<I", f.read(4))[0]//64
+                                                            f.seek(8,1)
+                                                            offffset10 = unpack("<I", f.read(4))[0]
+                                                            if offffset10 == 805830660:
+                                                                boneid10 = unpack("<I", f.read(4))[0]//64
+                                                                f.seek(8,1)
+                                                                offffset11 = unpack("<I", f.read(4))[0]
+                                                                if offffset11 == 805830660:
+                                                                    boneid11 = unpack("<I", f.read(4))[0]//64
+                                                                    f.seek(8,1)
+                                                                    offffset12 = unpack("<I", f.read(4))[0]
+                                                                    if offffset12 == 805830660:
+                                                                        boneid12 = unpack("<I", f.read(4))[0]//64
+                                                                        f.seek(8,1)
+                                                                        offffset13 = unpack("<I", f.read(4))[0]
+                                                                        if offffset13 == 805830660:
+                                                                            boneid13 = unpack("<I", f.read(4))[0]//64
+                                                                            f.seek(8,1)
+                                                                            offffset14 = unpack("<I", f.read(4))[0]
+                                                                        elif offffset13 != 805830660:
+                                                                            bonepallette.append((boneid10,boneid11,boneid12)))
+                                                                    elif offffset12 != 805830660:
+                                                                        bonepallette.append((boneid9,boneid10,boneid11)))
+                                                                elif offffset11 != 805830660:
+                                                                    bonepallette.append((boneid8,boneid9,boneid10)))
+                                                            elif offffset10 != 805830660:
+                                                                bonepallette.append((boneid7,boneid8,boneid9)))
+                                                        elif offffset9 != 805830660:
+                                                            bonepallette.append((boneid6,boneid7,boneid8)))
+                                                    elif offffset8 != 805830660:
+                                                        bonepallette.append((boneid5,boneid6,boneid7)))
                                                 elif offffset7 != 805830660:
                                                     bonepallette.append((boneid4,boneid5,boneid6))
                                             elif offffset5 != 805830660:
@@ -3137,8 +3174,8 @@ def GHG_mesh(f, filepath):
                                         bonepallette.append((boneid1,boneid2,boneid3))
                                 elif offffset2 != 805830660:
                                     bonepallette.append((boneid1,boneid2,boneid2))
-                            elif offffset2 != 805830660:
-                                    bonepallette.append((boneid1,boneid1,boneid1))
+                            elif offffset1 != 805830660:
+                                bonepallette.append((boneid1,boneid1,boneid1))
 
                                     
                                                 
