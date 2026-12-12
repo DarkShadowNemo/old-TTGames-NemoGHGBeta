@@ -101,7 +101,25 @@ def fetch_cstr(f: 'filelike') -> bytearray:
 
 def GHG_mesh(f, filepath):
 
+    faceABC = -3
+    faceBAC = -2
+    faceCAB = -1
+
+    a=0
+    b=0
+    c=0
+
+    abc=0
+
+    materialindicesIDX=[]
+
+    meshdata={}
+
+    idx_0x03010001=0
+
     matrixPose=[]
+
+    materialcolors={}
 
     bonepallette =[]
 
@@ -211,9 +229,16 @@ def GHG_mesh(f, filepath):
     faces=[]
     uvs1=[]
 
+    vertices_0x03010001=[]
+    faces_0x03010001=[]
+
     fa=-1
     fb=0
     fc=1
+
+    fa_0x03010001=-1
+    fb_0x03010001=0
+    fc_0x03010001=1
 
     vertices3a=[]
     faces3a=[]
@@ -246,6 +271,9 @@ def GHG_mesh(f, filepath):
 
     idx_ = 0
 
+    vverts=[]
+    ffaces=[]
+
     coll = bpy.context.collection
     skel = bpy.data.armatures.new('GHG Skeleton')
     arma = bpy.data.objects.new('GHG Armature', skel)
@@ -257,7 +285,7 @@ def GHG_mesh(f, filepath):
 
     f.seek(0)
     FileSize_ = unpack("<I", f.read(4))[0]
-    null1_ = unpack("<I", f.read(4))[0]
+    reserved = unpack("<I", f.read(4))[0]
     TextureCount = unpack("<I", f.read(4))[0]
     TextureEntrySize1 = unpack("<I", f.read(4))[0]
     MaterialCount = unpack("<I", f.read(4))[0]
@@ -282,8 +310,8 @@ def GHG_mesh(f, filepath):
         float01-=float01
     size01 = unpack("<I", f.read(4))[0]
     float02 = unpack("<f", f.read(4))[0]
-    type01 = unpack("<I", f.read(4))[0]
-    typeSize1 = unpack("<I", f.read(4))[0]
+    uvanimcount = unpack("<I", f.read(4))[0]
+    uvanimSize1 = unpack("<I", f.read(4))[0]
     if TextureCount == 0:
         if MaterialEntrySize1 == 144 or MaterialEntrySize1 == 148 or MaterialEntrySize1 == 152:
             if MaterialCount == 0:
@@ -562,21 +590,33 @@ def GHG_mesh(f, filepath):
                         )[0] / 4096.0
                         
                         
-                        
-                        
-                        
                         uvx, uvy = struct.unpack("<2h", f.read(4))
 
-                        vertices3a.append((round(float(x/4096),4), round(float(z/4096),4), round(float(y/4096),4)))
+                        x1=x
+                        y1=y
+                        z1=z
 
-                        uvs3a.append((round(float(uvx/4096),4), round(float(-uvy/4096),4)))
+                        x1/=4096
+                        y1/=4096
+                        z1/=4096
 
-                        vnz_z.append(round(fnz,4))
+                        ux1=uvx
+                        uy1=uvy
+
+
+                        ux1/=4096
+                        uy1/=4096
                         
                         
 
                         # Remaining vertex data
                         f.seek(4, 1)
+
+                        vertices3a.append((round(float(x1),4), round(float(z1),4), round(float(y1),4)))
+                        
+                        uvs3a.append((round(float(ux1),4), round(float(-uy1),4)))
+                        
+                        vnz_z.append(round(fnz,4))
                     offset1aaa = f.read(4)
                     if offset1aaa == b"\x03\x01\x00\x01":
                         offset2aaa = f.read(4)
@@ -598,7 +638,34 @@ def GHG_mesh(f, filepath):
                                     y * sy
                                     
                                 )
+                                        
+                    weightoffset = data.find(b"\x05\xC0",f.tell())
+                    
+                    if weightoffset != -1:
+                        f.seek(weightoffset+2)
+                        
+                        weightcount = unpack("B", f.read(1))[0]
+                        weightflag = unpack("B", f.read(1))[0]
+                        if weightflag == 0x6E:
+                            for i in range(weightcount):
+                                w1 = unpack("B", f.read(1))[0]
+                                w2 = unpack("B", f.read(1))[0]
+                                w3 = unpack("B", f.read(1))[0]
+                                null = unpack("B", f.read(1))[0]*0
 
+                                w1/=255
+                                w2/=255
+                                w3/=255
+                                    
+                                    
+                                    
+                                
+                                    
+                                weights3a.append([w1,w2,w3])
+
+                                
+                                     
+                                
                     # 0x803F83C0 faces
                     offsetset = data.find(
                         b"\x80\x3F\x83\xC0",
@@ -631,7 +698,7 @@ def GHG_mesh(f, filepath):
                         flags.append(flag)
 
                     # Original face combinations
-                    hhhggg = maximum - 2
+                    hhhggg = maximum - 1
 
                     for i in range(len(indices) - 2):
 
@@ -645,8 +712,10 @@ def GHG_mesh(f, filepath):
                         if flags[i + 2] != 128:
 
                             faces3a.append((a, b, c))
-                            faces3a.append((a, c, b))
-                f.seek(0)
+
+                                    
+                                
+                                
     elif TextureCount != 0:
         if TextureEntrySize1 == 144 or TextureEntrySize1 == 148 or TextureEntrySize1 == 152:
             f.seek(TextureEntrySize1,0)
@@ -2573,6 +2642,26 @@ def GHG_mesh(f, filepath):
 
                 FinalBoneMatrix[i] = objmat @ posemat
 
+            if uvanimSize1 == 0:
+                pass
+            elif uvanimSize1 != 0:
+                f.seek(uvanimSize1,0)
+                if uvanimcount == 1:
+                    uvsize01 = unpack("<I", f.read(4))[0]
+                    if uvsize01 == 0:
+                        uvsize02 = unpack("<I", f.read(4))[0]
+                        if uvsize02 == 0:
+                            uvsize03 = unpack("<I", f.read(4))[0]
+                            uvcount = unpack("<I", f.read(4))[0]
+                            uvend = uvsize03 + (uvcount*2)
+                            f.seek(uvsize03, 0)
+                            
+                            
+                            while f.tell() < uvend:
+                                uvidx = unpack("<H", f.read(2))[0]
+                                
+                                    
+
                 
             f.seek(0)
             Chunks = f.read()
@@ -2654,47 +2743,13 @@ def GHG_mesh(f, filepath):
                                     static_vz = round(vz,3)
                                     
                                     vertices.append([static_vx,static_vz,static_vy])
+                                    weights1,=[j]
                                     fa+=1
                                     fb+=1
                                     fc+=1
                                     if type4 > 0:
                                         faces.append([abs(j+j+type4-type4-1+fa-j-j-1+j%2),abs(j-j+type4-type4+1+fb-2-1+j-j-j%2),abs(j+type4-type4+fc-j+2-4)])
-                                offset1 = unpack("<H", f.read(2))[0]
-                                if offset1 == 1:
-                                    f.seek(4,1)
-                                    uvcount = unpack("B", f.read(1))[0]
-                                    uvflg = unpack("B", f.read(1))[0]
-                                    if uvflg == 0x6D:
-                                        for i in range(uvcount):
-                                            uvx = unpack("<h", f.read(2))[0]/4096
-                                            uvy = unpack("<h", f.read(2))[0]/4096
-                                            f.seek(4,1)
-                                            uvs.append([uvx,-uvy])
-                                        offset2 = unpack("<H", f.read(2))[0]
-                                        if offset2 == 0:
-                                            f.seek(4,1)
-                                            vcolcount = unpack("B", f.read(1))[0]
-                                            vcolflg = unpack("B", f.read(1))[0]
-                                            if vcolflg == 0x6E:
-                                                for i in range(vcolcount):
-                                                    r = unpack("B", f.read(1))[0]/127
-                                                    g = unpack("B", f.read(1))[0]/127
-                                                    b = unpack("B", f.read(1))[0]/127
-                                                    a = unpack("B", f.read(1))[0]/127
-                                                    vcols.append([r,g,b,a])
-
-                                                                            
-                                                                    
-                                            
-                                                                        
                                                                 
-                                                                                
-                                            
-                                                                                    
-                                                        
-                                                    
-                                    
-                                        
                                         
                 elif Chunk == b"\x04\x02\x00\x01":
                     f.seek(2,1)
@@ -2816,176 +2871,33 @@ def GHG_mesh(f, filepath):
                         )[0] / 4096.0
                         
                         
-                        
-                        
-                        
                         uvx, uvy = struct.unpack("<2h", f.read(4))
 
-                        vertices3a.append((round(float(x/4096),4), round(float(z/4096),4), round(float(y/4096),4)))
-                        
-                        uvs3a.append((round(float(uvx/4096),4), round(float(-uvy/4096),4)))
-                        
-                        vnz_z.append(round(fnz,4))
+                        x1=x
+                        y1=y
+                        z1=z
+
+                        x1/=4096
+                        y1/=4096
+                        z1/=4096
+
+                        ux1=uvx
+                        uy1=uvy
+
+
+                        ux1/=4096
+                        uy1/=4096
                         
                         
 
                         # Remaining vertex data
                         f.seek(4, 1)
-                    offset1aaa = f.read(4)
-                    if offset1aaa == b"\x03\x01\x00\x01":
-                        offset2aaa = f.read(4)
-                        if offset2aaa == b"\x01\x00\x00\x05":
-                            f.seek(4,1)
-                            triangleXScale = unpack("<f", f.read(4))[0]
-                            triangleYScale = unpack("<f", f.read(4))[0]
-                            triangleZScale = unpack("<f", f.read(4))[0]
-                            triangleWScale = unpack("<f", f.read(4))[0]
-                            sx = 65536/ triangleXScale if triangleXScale else 1
-                            sy = 65536/ triangleYScale if triangleYScale else 1
-                            sz = 65536/ triangleZScale if triangleZScale else 1
-                            for i in range(minimum, maximum):
-                                x, z, y = vertices3a[i]
-                                
-                                vertices3a[i] = (
-                                    x * sx,
-                                    z * sz,
-                                    y * sy
-                                    
-                                )
-                                        
-                    weightoffset = data.find(b"\x05\xC0",f.tell())
-                    
-                    if weightoffset != -1:
-                        f.seek(weightoffset+2)
+
+                        vertices3a.append((round(float(x1),4), round(float(z1),4), round(float(y1),4)))
                         
-                        weightcount = unpack("B", f.read(1))[0]
-                        weightflag = unpack("B", f.read(1))[0]
-                        if weightflag == 0x6E:
-                            for i in range(weightcount):
-                                w1, w2, w3, w4  = unpack("4B", f.read(4))
-                                vertex_id = minimum + i
-                                if minimum <= vertex_id < maximum:
-                                    weights3a.append((w1/255.0,w2/255.0,w3/255.0))
-                                    weightvertex3a.append(vertex_id)
-                                     
-                                
-                    # 0x803F83C0 faces
-                    offsetset = data.find(
-                        b"\x80\x3F\x83\xC0",
-                        f.tell()
-                    )
-
-                    if offsetset == -1:
-                        continue
-
-                    f.seek(offsetset + 4)
-
-                    uu = f.read(1)[0]
-                    un = f.read(1)[0]
-
-                    indices = []
-                    flags = []
-
-                    for i in range(uu * 4):
-
-                        value = f.read(1)[0]
-
-                        if value > 127:
-                            index = (value - 128) // 3
-                            flag = 128
-                        else:
-                            index = value // 3
-                            flag = 0
-
-                        indices.append(index)
-                        flags.append(flag)
-
-                    # Original face combinations
-                    hhhggg = maximum - 2
-
-                    for i in range(len(indices) - 2):
-
-                        a = indices[i] + minimum
-                        b = indices[i + 1] + minimum
-                        c = indices[i + 2] + minimum
-
-                        if max(a, b, c) > hhhggg:
-                            continue
-
-                        if flags[i + 2] != 128:
-
-                            faces3a.append((a, b, c))
-                            faces3a.append((a, c, b))
-
-            elif MaterialCount != 0:
-                
-                data = f.read()
-
-                # Find 0x03020001 vertex blocks
-                signature = b"\x03\x02\x00\x01\x03\x80"
-
-                found = 0
-                count = 0
-
-                while True:
-
-                    offset = data.find(signature, found)
-
-                    if offset == -1:
-                        break
-
-                    f.seek(offset + 6)
-
-                    onetest = f.read(1)[0]
-                    twotest = f.read(1)[0]
-
-                    found = f.tell()
-
-                    # Original QuickBMS conditions
-                    if twotest == 109 and found % 4 == 0:
-
-                        nuv = onetest // 2
-
-                        minimum = count
-                        count += nuv
-                        maximum = count
-
-                        blocks.append(
-                            (minimum, maximum, nuv, found)
-                        )
-
-                # Read vertices and faces
-                for minimum, maximum, nuv, loc in blocks:
-
-                    f.seek(loc)
-
-                    # 0x03020001 vertices
-                    for i in range(nuv):
-
-                        x, y, z = struct.unpack(
-                            "<3h", f.read(6)
-                        )
-                        
-                        fnz = struct.unpack(
-                            "<h", f.read(2)
-                        )[0] / 4096.0
-                        
-                        
-                        
-                        
-                        
-                        uvx, uvy = struct.unpack("<2h", f.read(4))
-
-                        vertices3a.append((round(float(x/4096),4), round(float(z/4096),4), round(float(y/4096),4)))
-                        
-                        uvs3a.append((round(float(uvx/4096),4), round(float(-uvy/4096),4)))
+                        uvs3a.append((round(float(ux1),4), round(float(-uy1),4)))
                         
                         vnz_z.append(round(fnz,4))
-                        
-                        
-
-                        # Remaining vertex data
-                        f.seek(4, 1)
                     offset1aaa = f.read(4)
                     if offset1aaa == b"\x03\x01\x00\x01":
                         offset2aaa = f.read(4)
@@ -3067,7 +2979,7 @@ def GHG_mesh(f, filepath):
                         flags.append(flag)
 
                     # Original face combinations
-                    hhhggg = maximum - 2
+                    hhhggg = maximum - 1
 
                     for i in range(len(indices) - 2):
 
@@ -3081,103 +2993,192 @@ def GHG_mesh(f, filepath):
                         if flags[i + 2] != 128:
 
                             faces3a.append((a, b, c))
-                            faces3a.append((a, c, b))
-            f.seek(0)
 
-            Chunkssss = f.read()
+            elif MaterialCount != 0:
+                
+                data = f.read()
 
-            f.seek(0)
+                # Find 0x03020001 vertex blocks
+                signature = b"\x03\x02\x00\x01\x03\x80"
 
-            boneindexx=1
+                found = 0
+                count = 0
 
-            boneidds = []
+                while True:
 
-            while f.tell() < len(Chunkssss):
-                Chunk_ssss = f.read(4)
-                if Chunk_ssss == b"\x00\x00\x07\x10":
-                    paddd01 = unpack("<I", f.read(4))[0]
-                    if paddd01 == 0:
-                        f.seek(8,1)
-                        offffset1 = unpack("<I", f.read(4))[0]
-                        if offffset1 == 805830660:
-                            
-                            boneid1 = unpack("<I", f.read(4))[0]//64
-                            f.seek(8,1)
-                            offffset2 = unpack("<I", f.read(4))[0]
-                            if offffset2 == 805830660:
-                                boneid2 = unpack("<I", f.read(4))[0]//64
-                                f.seek(8,1)
-                                offffset3 = unpack("<I", f.read(4))[0]
-                                if offffset3 == 805830660:
-                                    boneid3 = unpack("<I", f.read(4))[0]//64
-                                    f.seek(8,1)
-                                    offffset4 = unpack("<I", f.read(4))[0]
-                                    if offffset4 == 805830660:
-                                        boneid4 = unpack("<I", f.read(4))[0]//64
-                                        f.seek(8,1)
-                                        offffset5 = unpack("<I", f.read(4))[0]
-                                        if offffset5 == 805830660:
-                                            boneid5 = unpack("<I", f.read(4))[0]//64
-                                            f.seek(8,1)
-                                            offffset6 = unpack("<I", f.read(4))[0]
-                                            if offffset6 == 805830660:
-                                                boneid6 = unpack("<I", f.read(4))[0]//64
-                                                f.seek(8,1)
-                                                offffset7 = unpack("<I", f.read(4))[0]
-                                                if offffset7 == 805830660:
-                                                    boneid7 = unpack("<I", f.read(4))[0]//64
-                                                    f.seek(8,1)
-                                                    offffset8 = unpack("<I", f.read(4))[0]
-                                                    if offffset8 == 805830660:
-                                                        boneid8 = unpack("<I", f.read(4))[0]//64
-                                                        f.seek(8,1)
-                                                        offffset9 = unpack("<I", f.read(4))[0]
-                                                        if offffset9 == 805830660:
-                                                            boneid9 = unpack("<I", f.read(4))[0]//64
-                                                            f.seek(8,1)
-                                                            offffset10 = unpack("<I", f.read(4))[0]
-                                                            if offffset10 == 805830660:
-                                                                boneid10 = unpack("<I", f.read(4))[0]//64
-                                                                f.seek(8,1)
-                                                                offffset11 = unpack("<I", f.read(4))[0]
-                                                                if offffset11 == 805830660:
-                                                                    boneid11 = unpack("<I", f.read(4))[0]//64
-                                                                    f.seek(8,1)
-                                                                    offffset12 = unpack("<I", f.read(4))[0]
-                                                                    if offffset12 == 805830660:
-                                                                        boneid12 = unpack("<I", f.read(4))[0]//64
-                                                                        f.seek(8,1)
-                                                                        offffset13 = unpack("<I", f.read(4))[0]
-                                                                        if offffset13 == 805830660:
-                                                                            boneid13 = unpack("<I", f.read(4))[0]//64
-                                                                            f.seek(8,1)
-                                                                            offffset14 = unpack("<I", f.read(4))[0]
-                                                                        elif offffset13 != 805830660:
-                                                                            bonepallette.append((boneid10,boneid11,boneid12)))
-                                                                    elif offffset12 != 805830660:
-                                                                        bonepallette.append((boneid9,boneid10,boneid11)))
-                                                                elif offffset11 != 805830660:
-                                                                    bonepallette.append((boneid8,boneid9,boneid10)))
-                                                            elif offffset10 != 805830660:
-                                                                bonepallette.append((boneid7,boneid8,boneid9)))
-                                                        elif offffset9 != 805830660:
-                                                            bonepallette.append((boneid6,boneid7,boneid8)))
-                                                    elif offffset8 != 805830660:
-                                                        bonepallette.append((boneid5,boneid6,boneid7)))
-                                                elif offffset7 != 805830660:
-                                                    bonepallette.append((boneid4,boneid5,boneid6))
-                                            elif offffset5 != 805830660:
-                                                bonepallette.append((boneid3,boneid4,boneid5))
-                                        elif offffset4 != 805830660:
-                                            bonepallette.append((boneid2,boneid3,boneid4))
-                                    elif offffset3 != 805830660:
-                                        bonepallette.append((boneid1,boneid2,boneid3))
-                                elif offffset2 != 805830660:
-                                    bonepallette.append((boneid1,boneid2,boneid2))
-                            elif offffset1 != 805830660:
-                                bonepallette.append((boneid1,boneid1,boneid1))
+                    offset = data.find(signature, found)
 
+                    if offset == -1:
+                        break
+
+                    f.seek(offset + 6)
+
+                    onetest = f.read(1)[0]
+                    twotest = f.read(1)[0]
+
+                    found = f.tell()
+
+                    # Original QuickBMS conditions
+                    if twotest == 109 and found % 4 == 0:
+
+                        nuv = onetest // 2
+
+                        minimum = count
+                        count += nuv
+                        maximum = count
+
+                        blocks.append(
+                            (minimum, maximum, nuv, found)
+                        )
+
+                # Read vertices and faces
+                for minimum, maximum, nuv, loc in blocks:
+
+                    f.seek(loc)
+
+                    # 0x03020001 vertices
+                    for i in range(nuv):
+
+                        x, y, z = struct.unpack(
+                            "<3h", f.read(6)
+                        )
+                        
+                        fnz = struct.unpack(
+                            "<h", f.read(2)
+                        )[0] / 4096.0
+                        
+                        
+                        uvx, uvy = struct.unpack("<2h", f.read(4))
+
+                        x1=x
+                        y1=y
+                        z1=z
+
+                        x1/=4096
+                        y1/=4096
+                        z1/=4096
+
+                        ux1=uvx
+                        uy1=uvy
+
+
+                        ux1/=4096
+                        uy1/=4096
+                        
+                        
+
+                        # Remaining vertex data
+                        f.seek(4, 1)
+
+                        vertices3a.append((round(float(x1),4), round(float(z1),4), round(float(y1),4)))
+                        
+                        uvs3a.append((round(float(ux1),4), round(float(-uy1),4)))
+                        
+                        vnz_z.append(round(fnz,4))
+                    offset1aaa = f.read(4)
+                    if offset1aaa == b"\x03\x01\x00\x01":
+                        offset2aaa = f.read(4)
+                        if offset2aaa == b"\x01\x00\x00\x05":
+                            f.seek(4,1)
+                            triangleXScale = unpack("<f", f.read(4))[0]
+                            triangleYScale = unpack("<f", f.read(4))[0]
+                            triangleZScale = unpack("<f", f.read(4))[0]
+                            triangleWScale = unpack("<f", f.read(4))[0]
+                            sx = 65536/ triangleXScale if triangleXScale else 1
+                            sy = 65536/ triangleYScale if triangleYScale else 1
+                            sz = 65536/ triangleZScale if triangleZScale else 1
+                            for i in range(minimum, maximum):
+                                x, z, y = vertices3a[i]
+                                
+                                vertices3a[i] = (
+                                    x * sx,
+                                    z * sz,
+                                    y * sy
                                     
+                                )
+                                        
+                    weightoffset = data.find(b"\x05\xC0",f.tell())
+                    
+                    if weightoffset != -1:
+                        f.seek(weightoffset+2)
+                        
+                        weightcount = unpack("B", f.read(1))[0]
+                        weightflag = unpack("B", f.read(1))[0]
+                        if weightflag == 0x6E:
+                            for i in range(weightcount):
+                                w1 = unpack("B", f.read(1))[0]
+                                w2 = unpack("B", f.read(1))[0]
+                                w3 = unpack("B", f.read(1))[0]
+                                null = unpack("B", f.read(1))[0]*0
+
+                                w1/=255
+                                w2/=255
+                                w3/=255
+                                    
+                                    
+                                    
+                                
+                                    
+                                weights3a.append([w1,w2,w3])
+
+                                
+                                     
+                                
+                    # 0x803F83C0 faces
+                    offsetset = data.find(
+                        b"\x80\x3F\x83\xC0",
+                        f.tell()
+                    )
+
+                    if offsetset == -1:
+                        continue
+
+                    f.seek(offsetset + 4)
+
+                    uu = f.read(1)[0]
+                    un = f.read(1)[0]
+
+                    indices = []
+                    flags = []
+
+                    for i in range(uu * 4):
+
+                        value = f.read(1)[0]
+
+                        if value > 127:
+                            index = (value - 128) // 3
+                            flag = 128
+                        else:
+                            index = value // 3
+                            flag = 0
+
+                        indices.append(index)
+                        flags.append(flag)
+
+                    # Original face combinations
+                    hhhggg = maximum - 1
+
+                    for i in range(len(indices) - 2):
+
+                        a = indices[i] + minimum
+                        b = indices[i + 1] + minimum
+                        c = indices[i + 2] + minimum
+
+                        if max(a, b, c) > hhhggg:
+                            continue
+
+                        if flags[i + 2] != 128:
+
+                            faces3a.append((a, b, c))
+
+                        
+                        
+
+            f.seek(0)
+            Chunkssss1 = f.read()
+
+            f.seek(0)
+                            
                                                 
                                             
                                             
@@ -3366,7 +3367,6 @@ def GHG_mesh(f, filepath):
 
             mesh = bpy.data.meshes.new("0x030100010380XX6C_%s" % (os.path.basename(os.path.splitext(filepath)[0])))
             mesh.from_pydata(vertices, [], faces)
-            mesh.update()
             objects = bpy.data.objects.new("0x030100010380XX6C_%s" % (os.path.basename(os.path.splitext(filepath)[0])), mesh)
             collection.objects.link(objects)
 
@@ -3381,6 +3381,9 @@ def GHG_mesh(f, filepath):
             vtxgrps1 = {}
             for bone in arma.data.bones:
                 vtxgrps1[bone.name] = objects.vertex_groups.new(name = bone.name)
+                    
+
+                
 
             
                 
@@ -3629,6 +3632,9 @@ def GHG_mesh(f, filepath):
             vtxgrps1 = {}
             for bone in arma.data.bones:
                 vtxgrps1[bone.name] = objects.vertex_groups.new(name = bone.name)
+                    
+
+                
 
             
                 
@@ -3679,11 +3685,15 @@ def GHG_mesh(f, filepath):
             mesh3a.from_pydata(vertices3a, [], faces3a)
             objects3a = bpy.data.objects.new("0x030200010380XX6D_%s" % (os.path.basename(os.path.splitext(filepath)[0])), mesh3a)
             collection.objects.link(objects3a)
+
+            mesh3b = bpy.data.meshes.new("0x030200010380XX6D_%s" % (os.path.basename(os.path.splitext(filepath)[0])))
+            mesh3b.from_pydata(vverts, [], ffaces)
+            objects3b = bpy.data.objects.new("0x030200010380XX6D_%s" % (os.path.basename(os.path.splitext(filepath)[0])), mesh3b)
+            collection.objects.link(objects3b)
             
             
             #for poly in mesh3a.polygons:
-            #poly.use_smooth = True
-            mesh3a.update()   
+            #poly.use_smooth = True   
             """normz = [(v.normal) for v in mesh3a.vertices]
             for vert, nz in zip(mesh3a.vertices, vnz_z):
                 normal = vert.normal.copy()
@@ -3751,34 +3761,107 @@ def GHG_mesh(f, filepath):
             arma.show_in_front = True
             
             vtxgrpsa = {}
+            bonenames=[]
+
+            combined = {}
             for bone in arma.data.bones:
-                vtxgrpsa[bone.name] = objects3a.vertex_groups.new(name = bone.name)
+                bonenames.append(bone.name)
 
-            """for vtx_ids, bone_id in zip(vtx_id, bone_names):
-                if vtx_id >= len(obj.data.vertices):
-                    continue
-
-                groups = obj.vertex_groups(bone_id)
+                group = objects3a.vertex_groups.get(bone.name)
 
                 if group is None:
-                    group = obj.vertex_groups.new(bone_id)
+                    group = objects3a.vertex_groups.new(name=bone.name)
 
-                groups.add([vtx_ids], 1, "REPLACE")"""
+                vtxgrpsa[bone.name] = group
 
-            """mesh_obj = bpy.data.objects[os.path.basename(os.path.splitext(filepath)[0])]
-            armature_obj = bpy.data.objects["GHG Armature"]
+            """for vertex_id in range(min(len(weights3a), len(bonepallette), len(objects3a.data.vertices))):
+                boneids = bonepallette[vertex_id]
+                weights = weights3a[vertex_id]
 
-            for group in list(mesh_obj.vertex_groups):
-                mesh_obj.vertex_groups.remove(group)
+                total = sum(weights)
 
-            bpy.ops.object.select_all(action="DESELECT")
+                if total > 0:
+                    for boneid, weight in zip(boneids, weights):
+                        boneid = int(boneid)
+                        weight = weight
 
-            mesh_obj.select_set(True)
-            armature_obj.select_set(True)
+                        skininfo.append((vertex_id, boneid, weight))"""
 
-            bpy.context.view_layer.objects.active = armature_obj
+            """for vtx in objects3a.data.vertices:
+                weights=[]
+                for i, bone in enumerate(arma.data.bones[1:BoneCount], 1):
+                    pos = ( objects3a.matrix_world.inverted()
+                            @ arma.matrix_world
+                            @ bone.head_local
+                    )
 
-            bpy.ops.object.parent_set(type="ARMATURE_AUTO")"""
+                    distance = (vtx.co-pos).length
+
+                    weights.append((bone.name, distance))
+
+                weights.sort(key=lambda a: a[1])
+
+                weights = weights[:3]
+                weights = [(i, 1.0 / max(d, 0.000001)**2)
+                for i, d in weights
+                ]
+
+                total = sum(w for i, w in weights)
+
+                if total > 0:
+                    for boneid, weight in weights:
+                        skininfo.append((vtx.index, boneid, weight/total))
+                
+
+
+            for vertex_id, bonename, weight in skininfo:
+                objects3a.vertex_groups[bonename].add([vertex_id], weight, "REPLACE")"""
+
+            for vertex_id in range(min(len(weights3a), len(bonepallette))):
+                for boneid, weight in zip(bonepallette[vertex_id], weights3a[vertex_id]):
+                    skininfo.append((vertex_id, boneid, weight))
+
+            for vertex_id, boneid, weight in skininfo:
+
+                boneid = int(boneid)
+                if 0 <= vertex_id < len(objects3a.data.vertices):
+                    if 0 <= boneid < len(bonenames):
+
+                        bonename = bonenames[int(boneid)]
+                        objects3a.vertex_groups[bonename].add([vertex_id], weight, "REPLACE")
+                        
+                        print(vertex_id, bonename, weight)
+
+            """for vtx in objects3a.data.vertices:
+                weights = []
+                for i in range(1, BoneCount):
+                    bone = skel.bones[bone_indices[i]]
+
+                    x = vtx.co.x - bone.head_local.x
+                    y = vtx.co.y - bone.head_local.y
+                    z = vtx.co.z - bone.head_local.z
+
+                    distance = (x*x + y*y + z*z)**0.5
+
+                    weights.append((i, distance))
+
+                weights.sort(key=lambda a: a[1])
+                weights = weights[:3]
+
+                weights = [(i, 1.0 / max(d, 0.000001)**2)
+                           for i, d in weights]
+
+                total = sum(w for i, w in weights)
+
+                for i, w in weights:
+                    name = bone_indices[i]
+
+                    group = objects3a.vertex_groups.get(name)
+
+                    if group is None:
+                        group = objects3a.vertex_groups.new(name=name)
+
+                    group.add([vtx.index], w/ total, "REPLACE")"""
 
         elif MaterialCount != 0:
             collection = bpy.data.collections.new(os.path.basename(os.path.splitext(filepath)[0]))
@@ -3800,6 +3883,9 @@ def GHG_mesh(f, filepath):
             vtxgrps1 = {}
             for bone in arma.data.bones:
                 vtxgrps1[bone.name] = objects.vertex_groups.new(name = bone.name)
+                    
+
+                
 
             
                 
@@ -3922,50 +4008,187 @@ def GHG_mesh(f, filepath):
             arma.show_in_front = True
             
             vtxgrpsa = {}
+            bonenames=[]
+
+            combined = {}
             for bone in arma.data.bones:
-                vtxgrpsa[bone.name] = objects3a.vertex_groups.new(name = bone.name)
+                bonenames.append(bone.name)
 
-            """for vtx_ids, bone_id in zip(vtx_id, bone_names):
-                if vtx_id >= len(obj.data.vertices):
-                    continue
-
-                groups = obj.vertex_groups(bone_id)
+                group = objects3a.vertex_groups.get(bone.name)
 
                 if group is None:
-                    group = obj.vertex_groups.new(bone_id)
+                    group = objects3a.vertex_groups.new(name=bone.name)
 
-                groups.add([vtx_ids], 1, "REPLACE")"""
+                vtxgrpsa[bone.name] = group
 
-            """mesh_obj = bpy.data.objects[os.path.basename(os.path.splitext(filepath)[0])]
-            armature_obj = bpy.data.objects["GHG Armature"]
+            """for vertex_id in range(min(len(weights3a), len(bonepallette), len(objects3a.data.vertices))):
+                boneids = bonepallette[vertex_id]
+                weights = weights3a[vertex_id]
 
-            for group in list(mesh_obj.vertex_groups):
-                mesh_obj.vertex_groups.remove(group)
+                total = sum(weights)
 
-            bpy.ops.object.select_all(action="DESELECT")
+                if total > 0:
+                    for boneid, weight in zip(boneids, weights):
+                        boneid = int(boneid)
+                        weight = weight
 
-            mesh_obj.select_set(True)
-            armature_obj.select_set(True)
+                        skininfo.append((vertex_id, boneid, weight))"""
 
-            bpy.context.view_layer.objects.active = armature_obj
+            """for vtx in objects3a.data.vertices:
+                weights=[]
+                for i, bone in enumerate(arma.data.bones[1:BoneCount], 1):
+                    pos = ( objects3a.matrix_world.inverted()
+                            @ arma.matrix_world
+                            @ bone.head_local
+                    )
 
-            bpy.ops.object.parent_set(type="ARMATURE_AUTO")"""
+                    distance = (vtx.co-pos).length
+
+                    weights.append((bone.name, distance))
+
+                weights.sort(key=lambda a: a[1])
+
+                weights = weights[:3]
+                weights = [(i, 1.0 / max(d, 0.000001)**2)
+                for i, d in weights
+                ]
+
+                total = sum(w for i, w in weights)
+
+                if total > 0:
+                    for boneid, weight in weights:
+                        skininfo.append((vtx.index, boneid, weight/total))
+                
+
+
+            for vertex_id, bonename, weight in skininfo:
+                objects3a.vertex_groups[bonename].add([vertex_id], weight, "REPLACE")"""
+
+            for vertex_id in range(min(len(weights3a), len(bonepallette))):
+                for boneid, weight in zip(bonepallette[vertex_id], weights3a[vertex_id]):
+                    skininfo.append((vertex_id, boneid, weight))
+
+            for vertex_id, boneid, weight in skininfo:
+
+                boneid = int(boneid)
+                if 0 <= vertex_id < len(objects3a.data.vertices):
+                    if 0 <= boneid < len(bonenames):
+
+                        bonename = bonenames[int(boneid)]
+                        objects3a.vertex_groups[bonename].add([vertex_id], weight, "REPLACE")
+                        
+                        print(vertex_id, bonename, weight)
+
+            """for vtx in objects3a.data.vertices:
+                weights = []
+                for i in range(1, BoneCount):
+                    bone = skel.bones[bone_indices[i]]
+
+                    x = vtx.co.x - bone.head_local.x
+                    y = vtx.co.y - bone.head_local.y
+                    z = vtx.co.z - bone.head_local.z
+
+                    distance = (x*x + y*y + z*z)**0.5
+
+                    weights.append((i, distance))
+
+                weights.sort(key=lambda a: a[1])
+                weights = weights[:3]
+
+                weights = [(i, 1.0 / max(d, 0.000001)**2)
+                           for i, d in weights]
+
+                total = sum(w for i, w in weights)
+
+                for i, w in weights:
+                    name = bone_indices[i]
+
+                    group = objects3a.vertex_groups.get(name)
+
+                    if group is None:
+                        group = objects3a.vertex_groups.new(name=name)
+
+                    group.add([vtx.index], w/ total, "REPLACE")"""
 
     if TextureCount == 0:
         if MaterialCount == 0:
             pass
         elif MaterialCount == 1:
-            obj_a2 = bpy.data.objects[os.path.basename(os.path.splitext(filepath)[0])]
-            bpy.context.view_layer.objects.active = obj_a2
+            if bpy.ops.object.mode_set.poll():
+                bpy.ops.object.mode_set(mode='OBJECT')
+
+            for obj in bpy.data.objects:
+                obj.select_set(obj.type == 'MESH')
+
+            bpy.context.view_layer.objects.active = bpy.context.selected_objects[0]
+            
+            bpy.ops.object.join()
+
+            try:
+                material = bpy.data.materials['Material']
+                material1 = bpy.data.materials['Dots Stroke']
+                bpy.data.materials.remove(material)
+                bpy.data.materials.remove(material1)
+            except:
+                KeyError
+
+            mat1 = bpy.data.materials.new(name="default")
+            mat2 = bpy.data.materials.new(name="ghg materials")
+
+            bpy.context.selected_objects[0].data.materials.append(mat1)
+            bpy.context.selected_objects[0].data.materials.append(mat2)
+            mat2.use_nodes = True
+
+            bpy.context.object.active_material_index = 1
+
+
+
+            nodes2 = mat2.node_tree.nodes
+            links2 = mat2.node_tree.links
+
+            mat2.node_tree.nodes.clear()
+
+            bsdf_node = nodes2.new(type="ShaderNodeBsdfPrincipled")
+
+            output_mat_node = nodes2.new(type="ShaderNodeOutputMaterial")
+
+            bpy.data.materials["ghg materials"].node_tree.nodes["Principled BSDF"].inputs[2].default_value = 1
+            bpy.data.materials["ghg materials"].node_tree.nodes["Principled BSDF"].inputs[12].default_value = 0
+            links2.new(bsdf_node.outputs["BSDF"], output_mat_node.inputs["Surface"])
+
+            mat2.blend_method="HASHED"
+
+            matiidx1=0
+
+            if bpy.context.active_object is not None:
+                obj = bpy.context.active_object
+                if obj.data and hasattr(obj.data, "ghg materials"):
+                    if mat2.name not in obj.data.materials:
+                        obj.data.materials.append(mat2)
+                    else:
+                        obj.data.materials[0] = mat2
+
+            try:
+                material = bpy.data.materials['default.001']
+                material1 = bpy.data.materials['ghg materials.001']
+                bpy.data.materials.remove(material)
+                bpy.data.materials.remove(material1)
+                bpy.ops.object.material_slot_remove_unused()
+            except:
+                KeyError
+                
+            bpy.ops.object.editmode_toggle()
+            bpy.ops.object.material_slot_assign()
+            bpy.ops.object.editmode_toggle()
+            
+            bpy.context.scene.name = os.path.basename(os.path.splitext(filepath)[0])
             bpy.ops.object.select_all(action='SELECT')
-            mat1 = bpy.data.materials.new(name="ghg default")
-            obj_a2.data.materials.append(mat1)
-            mat1.use_nodes = True
-            bpy.context.object.active_material_index = 0
-            bpy.data.materials["ghg default"].node_tree.nodes["Principled BSDF"].inputs[2].default_value = 1
-            bpy.data.materials["ghg default"].node_tree.nodes["Principled BSDF"].inputs[12].default_value = 0
-            bpy.data.materials["ghg default"].node_tree.nodes["Principled BSDF"].inputs[0].default_value = (diffusesR[0], diffusesG[0], diffusesB[0], diffusesA[0])
-            mat1.blend_method = 'HASHED'
+            bpy.ops.object.join()
+            bpy.ops.object.shade_smooth()
+            bpy.ops.object.editmode_toggle()
+            bpy.ops.mesh.remove_doubles()
+            bpy.ops.mesh.normals_make_consistent(inside=False)
+            bpy.ops.object.editmode_toggle()
 
         elif MaterialCount != 0:
             obj_a2 = bpy.data.objects[os.path.basename(os.path.splitext(filepath)[0])]
@@ -4096,7 +4319,7 @@ def GHG_mesh(f, filepath):
             bpy.ops.object.editmode_toggle()
 
         elif MaterialCount != 0:
-            if bpy.ops.object.mode_set.poll():
+            """if bpy.ops.object.mode_set.poll():
                 bpy.ops.object.mode_set(mode='OBJECT')
 
             for obj in bpy.data.objects:
@@ -4205,4 +4428,5 @@ def GHG_mesh(f, filepath):
             bpy.ops.object.editmode_toggle()
             bpy.ops.mesh.remove_doubles()
             bpy.ops.mesh.normals_make_consistent(inside=False)
-            bpy.ops.object.editmode_toggle()
+            bpy.ops.object.editmode_toggle()"""
+            pass
